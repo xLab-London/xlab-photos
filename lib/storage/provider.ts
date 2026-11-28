@@ -44,7 +44,7 @@ class S3Storage implements StorageProvider {
  private client:S3Client;private bucket:string
  constructor(){
   for(const k of ['S3_ENDPOINT','S3_BUCKET','S3_ACCESS_KEY_ID','S3_SECRET_ACCESS_KEY'])if(!process.env[k])throw new Error(`${k} is required`)
-  this.bucket=process.env.S3_BUCKET!;this.client=new S3Client({endpoint:process.env.S3_ENDPOINT,region:process.env.S3_REGION??'auto',forcePathStyle:process.env.S3_FORCE_PATH_STYLE!=='false',credentials:{accessKeyId:process.env.S3_ACCESS_KEY_ID!,secretAccessKey:process.env.S3_SECRET_ACCESS_KEY!}})
+  this.bucket=process.env.S3_BUCKET!;this.client=new S3Client({endpoint:process.env.S3_ENDPOINT,region:process.env.S3_REGION??'auto',requestChecksumCalculation:'WHEN_REQUIRED',responseChecksumValidation:'WHEN_REQUIRED',forcePathStyle:process.env.S3_FORCE_PATH_STYLE!=='false',credentials:{accessKeyId:process.env.S3_ACCESS_KEY_ID!,secretAccessKey:process.env.S3_SECRET_ACCESS_KEY!}})
  }
  async signedRead(key:string,expires=600,download?:string|boolean){safeStoragePath(key);return getSignedUrl(this.client,new GetObjectCommand({Bucket:this.bucket,Key:key,...(download?{ResponseContentDisposition:`attachment; filename*=UTF-8''${encodeURIComponent(typeof download==='string'?download:'download')}`}:{})}),{expiresIn:expires})}
  async signedWrite(key:string,size:number,contentType:string){safeStoragePath(key);return getSignedUrl(this.client,new PutObjectCommand({Bucket:this.bucket,Key:key,ContentType:contentType,ContentLength:size,IfNoneMatch:'*'}),{expiresIn:600})}
