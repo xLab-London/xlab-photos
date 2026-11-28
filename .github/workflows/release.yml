@@ -25,7 +25,6 @@ jobs:
       - run: |
           mkdir release
           pnpm pack --pack-destination release
-          mv release/*.tgz "release/xlab-photos-app-${RELEASE_VERSION}.tgz"
           cd release
           sha256sum *.tgz > SHA256SUMS
       - env: {GH_TOKEN: '${{ github.token }}'}
