@@ -1,0 +1,30 @@
+# v0 sandbox internal files
+__v0_runtime_loader.js
+__v0_devtools.tsx
+__v0_jsx-dev-runtime.ts
+.snowflake/
+.v0-trash/
+.vercel/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+*.xlsx
+
+# Local tooling and caches
+.playwright-cli/
+supabase/.temp/
+*.tsbuildinfo
+coverage/
+dist/
+
+# Common ignores
+node_modules
+.next/
+.DS_Store
+
+data/
+*.xlp
+*.xlp.sha256
+*.tgz

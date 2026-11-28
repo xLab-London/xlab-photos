@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-label="Placeholder media">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1c1917"/>
+      <stop offset="100%" stop-color="#44403c"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bg)"/>
+  <rect x="48" y="48" width="1184" height="624" rx="16" fill="none" stroke="#a8a29e" stroke-width="2" stroke-dasharray="12 10"/>
+  <text x="640" y="340" text-anchor="middle" fill="#e7e5e4" font-family="ui-sans-serif, system-ui, sans-serif" font-size="42" font-weight="600">Photos by xLab</text>
+  <text x="640" y="400" text-anchor="middle" fill="#a8a29e" font-family="ui-sans-serif, system-ui, sans-serif" font-size="24">Media placeholder  replace with a real screenshot or demo</text>
+</svg>

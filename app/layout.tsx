@@ -1,0 +1,121 @@
+import type { Metadata, Viewport } from "next"
+import { Geist, Geist_Mono } from "next/font/google"
+import { DataProvider } from "@/components/data-provider"
+import { AppShell } from "@/components/app-shell"
+import { ConfigurationErrorView } from "@/components/configuration-error"
+import { Toaster } from "@/components/ui/sonner"
+import { edition, isAuthConfigured, isDatabaseConfigured } from "@/lib/platform/config"
+import { loadCatalogForUser, ConfigurationError } from "@/lib/repositories/catalog"
+import { DEFAULT_NAMING_RULES } from "@/lib/naming"
+import { PendingAccess } from "@/components/auth/pending-access"
+import { logError } from "@/lib/log"
+import { getAccessContext } from "@/lib/auth/session"
+import { AuthProvider } from "@/components/auth/auth-provider"
+import { WorkspaceSelector } from "@/components/auth/workspace-selector"
+import "./globals.css"
+
+const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" })
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" })
+
+export const metadata: Metadata = {
+  title: "xLab Photos",
+  description: "Fotoğraflarınızı saklayın, düzenleyin ve AI ile işleyin.",
+}
+
+export const viewport: Viewport = {
+  colorScheme: "light",
+  themeColor: "#ffffff",
+}
+
+export const dynamic = "force-dynamic"
+
+function ShellHtml({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="tr" className="bg-background">
+      <body className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}>
+        {children}
+
+      </body>
+    </html>
+  )
+}
+
+export default async function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode
+}>) {
+  if (!isDatabaseConfigured()) {
+    return (
+      <ShellHtml>
+        <ConfigurationErrorView message="DATABASE_URL is not set." />
+      </ShellHtml>
+    )
+  }
+
+  if (!isAuthConfigured()) {
+    return (
+      <ShellHtml>
+        <ConfigurationErrorView message="DATABASE_URL and BETTER_AUTH_SECRET are required for authentication." />
+      </ShellHtml>
+    )
+  }
+
+  const access = await getAccessContext()
+
+  // Unauthenticated (login / auth callback) — render children without app shell.
+  if (!access) {
+    return (
+      <ShellHtml>
+        {children}
+        <Toaster position="bottom-right" />
+      </ShellHtml>
+    )
+  }
+
+  if (!access.workspaceId || !access.workspaceRole) {
+    return (
+      <ShellHtml>
+        <PendingAccess workspaceMissing={!access.workspaceId} />
+      </ShellHtml>
+    )
+  }
+
+  let catalog
+  try {
+    catalog = await loadCatalogForUser(access)
+  } catch (err) {
+    const message =
+      err instanceof ConfigurationError
+        ? err.message
+        : err instanceof Error
+          ? err.message
+          : "Unable to load catalog from PostgreSQL."
+    logError("catalog", err)
+    return (
+      <ShellHtml>
+        <ConfigurationErrorView message={message} />
+      </ShellHtml>
+    )
+  }
+
+  return (
+    <ShellHtml>
+      <AuthProvider
+        edition={edition}
+        profile={access.profile}
+        grants={Object.fromEntries(access.grants.entries())}
+      >
+        <DataProvider
+          initialCatalog={{
+            ...catalog,
+            namingRules: catalog.namingRules ?? DEFAULT_NAMING_RULES,
+          }}
+        >
+          <AppShell workspaceSelector={edition === "cloud" ? <WorkspaceSelector /> : null}>{children}</AppShell>
+        </DataProvider>
+      </AuthProvider>
+      <Toaster position="bottom-right" />
+    </ShellHtml>
+  )
+}

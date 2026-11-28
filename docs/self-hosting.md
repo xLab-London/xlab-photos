@@ -1,0 +1,13 @@
+# Self-hosting
+
+Follow the Docker commands in the root README. Keep `.env` private. `setup:env` creates independent random credentials and refuses to overwrite an existing configuration. `db:migrate` uses the maintenance connection; the web and worker receive narrower database roles.
+
+The web port binds to localhost. Put Caddy or another HTTPS reverse proxy in front of it. Set APP_BASE_URL to the exact HTTPS URL, including the scheme. Do not publish the PostgreSQL port or a public media bucket.
+
+Every account can manage the archive. Use the installer account command to add users; there is no permissions administration screen. SMTP is optional, but required for password-reset emails. Drive credentials are optional and only needed for the operator-run importer.
+
+Run one worker replica. It uses PostgreSQL and pg-boss, with retries and a transactional upload outbox. Image and video processing preserves the original. ffmpeg is installed in the worker/tools image.
+
+Before upgrades, take a database backup and a media backup. Build and pin the new image digest, run migrations as a separate maintenance task, then replace web and worker. Test in a restored copy first. Never delete Docker volumes during an ordinary update.
+
+A backup is usable only after a restore test. Restore the database and corresponding media into a separate environment, verify account IDs, row counts and file checksums, then test login, thumbnails and downloads. Keep encryption keys separately from encrypted backup files.
