@@ -1,0 +1,34 @@
+name: Community image archives
+on:
+  workflow_dispatch:
+    inputs:
+      version: {description: Existing release version, required: true}
+permissions: {contents: write, packages: read}
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Export the published images
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          set -euo pipefail
+          node -e 'if(!/^\d+\.\d+\.\d+$/.test(process.env.RELEASE_VERSION))process.exit(1)'
+          gh release view "v${RELEASE_VERSION}"
+          mkdir image-archives
+          for package in xlab-photos xlab-photos-tools; do
+            image="ghcr.io/xlab-london/${package}:${RELEASE_VERSION}"
+            docker pull "$image"
+            docker save "$image" | gzip > "image-archives/${package}-${RELEASE_VERSION}.tar.gz"
+            docker image inspect --format '{{.Id}} {{join .RepoDigests " "}}' "$image" >> image-archives/IMAGE_IDENTITIES
+          done
+          cd image-archives
+          sha256sum *.tar.gz > DOCKER_SHA256SUMS
+          gh release upload "v${RELEASE_VERSION}" ./*
