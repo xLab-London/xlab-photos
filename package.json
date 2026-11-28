@@ -1,6 +1,6 @@
 {
   "name": "@xlab/photos-app",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": false,
   "description": "xLab Photos: independent multi-tenant photo storage",
   "license": "AGPL-3.0-only",
