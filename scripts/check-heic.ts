@@ -22,7 +22,20 @@ try {
   assert.equal((await sharp(webp).metadata()).format, 'webp')
   assert.deepEqual(original, before)
   assert.deepEqual(await readFile(heic), before)
+  const secondary = join(directory, 'secondary.png'), multiple = join(directory, 'multiple.heic')
+  await sharp({ create: { width: 40, height: 32, channels: 3, background: '#ee2020' } }).png().toFile(secondary)
+  await promisify(execFile)('heif-enc', ['-q', '60', '-o', multiple, png, secondary], { timeout: 30_000 })
+  const multiOriginal = await readFile(multiple), multiBefore = Buffer.from(multiOriginal)
+  assert.equal((await sharp(multiOriginal).metadata()).pages, 2)
+  const primary = await imageInput(multiOriginal), primaryMetadata = await sharp(primary).metadata()
+  assert.equal(primaryMetadata.width, 64)
+  assert.equal(primaryMetadata.height, 48)
+  const channels = (await sharp(primary).stats()).channels
+  assert.ok(channels[1].mean > channels[0].mean + 30, 'The green primary image must be selected instead of the red secondary image')
+  assert.deepEqual(multiOriginal, multiBefore)
+  assert.deepEqual(await readFile(multiple), multiBefore)
   console.log('Synthetic HEIC: JPEG preview and WebP derivative passed; original preserved')
+  console.log('Synthetic multi-image HEIC: primary image selected; original preserved')
 } finally {
   await rm(directory, { recursive: true, force: true })
 }
