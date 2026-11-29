@@ -21,7 +21,7 @@ async function dispatch(){const c=await dispatcher.connect();try{await c.query('
 let dispatching=false
 const timer=setInterval(()=>{if(!dispatching){dispatching=true;void dispatch().finally(()=>{dispatching=false})}},2000)
 
-await boss.work<MediaJob>('media',{batchSize:1,localConcurrency:1},async jobs=>{
+await boss.work<MediaJob>('media',{batchSize:1,localConcurrency:1,burstWhenReadyExceeds:1},async jobs=>{
  for(const {data:job} of jobs){
   const db=new DatabaseClient({userId:job.userId,workspaceId:job.workspaceId})
   const asset=await db.from('assets').select().eq('id',job.assetId).single();if(asset.error)throw asset.error
