@@ -6,7 +6,7 @@ The web port binds to localhost. Put Caddy or another HTTPS reverse proxy in fro
 
 Every account can manage the archive. Use the installer account command to add users; there is no permissions administration screen. SMTP is optional, but required for password-reset emails. Drive credentials are optional and only needed for the operator-run importer.
 
-Run one worker replica. It uses PostgreSQL and pg-boss, with retries and a transactional upload outbox. Image and video processing preserves the original. ffmpeg is installed in the worker/tools image.
+Run one worker replica. It uses PostgreSQL and pg-boss, with retries and a transactional upload outbox. Image and video processing preserves the original. The tools image includes ffmpeg and libheif's HEVC decoder for HEIC photographs. Its build checks both JPEG previews and WebP derivatives using a generated HEIC fixture. Multi-image HEIC containers are rejected rather than choosing an ambiguous image. Outside Docker, install `heif-dec` with the libde265 plugin and run `pnpm test:codecs` with `heif-enc` available to check the installation.
 
 Before upgrades, take a database backup and a media backup. Build and pin the new image digest, run migrations as a separate maintenance task, then replace web and worker. Test in a restored copy first. Never delete Docker volumes during an ordinary update.
 

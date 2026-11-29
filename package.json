@@ -1,6 +1,6 @@
 {
   "name": "@xlab/photos-app",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": false,
   "description": "xLab Photos Community: independent, self-hosted photo archive",
   "license": "AGPL-3.0-only",
@@ -19,6 +19,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
+    "test:codecs": "tsx scripts/check-heic.ts",
     "migrate:drive": "tsx --tsconfig tsconfig.json scripts/migrate-from-drive.ts",
     "thumbnails:videos": "tsx --tsconfig tsconfig.json scripts/generate-video-thumbnails.ts",
     "db:migrate": "tsx scripts/db-migrate.ts",

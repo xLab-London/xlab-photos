@@ -1,9 +1,10 @@
 FROM node:24-alpine AS tools
 WORKDIR /app
-RUN corepack enable && apk add --no-cache ffmpeg
+RUN corepack enable && apk add --no-cache ffmpeg libheif-tools libheif-libde265
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
+RUN apk add --no-cache --virtual .codec-test libheif-x265 && pnpm test:codecs && apk del .codec-test
 ENV NEXT_TELEMETRY_DISABLED=1
 CMD ["pnpm", "db:migrate"]
 

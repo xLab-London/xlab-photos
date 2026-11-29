@@ -4,6 +4,7 @@ import { storageProvider } from '../lib/storage/provider'
 import { buildThumbnailPath,buildDerivativePath } from '../lib/storage/paths'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
+import { imageInput,imagePixelLimit } from '../lib/jobs/image-input'
 import pg from 'pg'
 import { mkdtemp,readFile,rm } from 'node:fs/promises'
 import { createWriteStream } from 'node:fs'
@@ -33,12 +34,12 @@ await boss.work<MediaJob>('media',{batchSize:1,localConcurrency:1},async jobs=>{
    if(asset.data.media_type==='video'){
     const directory=await mkdtemp(join(tmpdir(),'xlab-video-'))
     try{const response=await fetch(await storage.signedRead(asset.data.storage_path,600));if(!response.ok||!response.body)throw new Error('Original download failed');const input=join(directory,'input'),poster=join(directory,'poster.jpg');await pipeline(Readable.fromWeb(response.body as any),createWriteStream(input));await exec('ffmpeg',['-nostdin','-y','-i',input,'-frames:v','1','-vf','scale=960:-2',poster],{timeout:240000,maxBuffer:1024*1024});output=await readFile(poster)}finally{await rm(directory,{recursive:true,force:true})}
-   }else output=await sharp(await storage.read(asset.data.storage_path),{limitInputPixels:100000000}).rotate().resize(960,960,{fit:'inside',withoutEnlargement:true}).jpeg({quality:80}).toBuffer()
+   }else output=await sharp(await imageInput(await storage.read(asset.data.storage_path)),{limitInputPixels:imagePixelLimit}).rotate().resize(960,960,{fit:'inside',withoutEnlargement:true}).jpeg({quality:80}).toBuffer()
    await storage.write(key,output,'image/jpeg')
   }else{
    if(asset.data.media_type!=='photo')throw new Error('Compression supports still images')
    const existing=await db.from('asset_derivatives').select('id').eq('asset_id',job.assetId).eq('type','web_optimised');if(existing.error)throw existing.error;if(existing.data.length)continue
-   const id=randomUUID(),output=await sharp(await storage.read(asset.data.storage_path),{limitInputPixels:100000000}).rotate().webp({quality:82}).toBuffer(),key=buildDerivativePath(job.assetId,id,'webp','web_optimised',job.workspaceId)
+   const id=randomUUID(),output=await sharp(await imageInput(await storage.read(asset.data.storage_path)),{limitInputPixels:imagePixelLimit}).rotate().webp({quality:82}).toBuffer(),key=buildDerivativePath(job.assetId,id,'webp','web_optimised',job.workspaceId)
    await storage.write(key,output,'image/webp')
    const inserted=await db.from('asset_derivatives').insert({id,asset_id:job.assetId,type:'web_optimised',storage_bucket:'media',storage_path:key,mime_type:'image/webp',file_size:output.length});if(inserted.error){await storage.remove(key);throw inserted.error}
   }
