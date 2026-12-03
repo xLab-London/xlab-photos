@@ -260,6 +260,11 @@ test("all review records are reachable beyond the initial catalog page", async (
         125,
       );
       assert.equal(pages[0].items[0].targetExists, false);
+      const filtered = await listReviewsPage(3, "history", "unknown_file_type");
+      assert.equal(filtered.total, 125);
+      assert.equal(filtered.items.length, 25);
+      assert.ok(filtered.items.every((r) => r.reason === "unknown_file_type"));
+      assert.equal((await listReviewsPage(1, "all", "upload_failed")).total, 0);
     },
   );
 });

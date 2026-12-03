@@ -394,6 +394,7 @@ Object.assign(tr, {
     "Etkinlik adlandırma şablonu olan dosya bulunmuyor.",
 });
 Object.assign(tr, { "Open menu": "Menüyü aç", Navigation: "Navigasyon" });
+Object.assign(tr, { Reason: "Neden", "All reasons": "Tüm nedenler" });
 const english = Object.fromEntries(
   Object.entries(tr).map(([en, turkish]) => [turkish, en]),
 );

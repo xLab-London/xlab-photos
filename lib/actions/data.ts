@@ -26,6 +26,7 @@ import {
   listAccessibleEventIds,
   listAccessibleAssetIds,
 } from "@/lib/auth/permissions";
+import { REVIEW_REASON_LABEL } from "@/lib/labels";
 import { isAdmin } from "@/lib/auth/types";
 
 function requireConfigured() {
@@ -122,9 +123,8 @@ export async function createEventAction(input: {
   if (!(await settingsRepo.getArchivePreferences()).eventsEnabled)
     throw new Error("Enable optional events in Settings first");
   if (!input.event_name.trim()) throw new Error("Event name is required");
-  const { listFieldDefinitions, saveFieldValues } = await import(
-    "@/lib/repositories/fields"
-  );
+  const { listFieldDefinitions, saveFieldValues } =
+    await import("@/lib/repositories/fields");
   const { parseFieldValue } = await import("@/lib/fields/validation");
   const fields = await listFieldDefinitions("event");
   for (const field of fields)
@@ -565,12 +565,7 @@ export async function createFieldDefinitionAction(input: {
   key: string;
   label: string;
   fieldType:
-    | "text"
-    | "number"
-    | "date"
-    | "boolean"
-    | "single_select"
-    | "multi_select";
+    "text" | "number" | "date" | "boolean" | "single_select" | "multi_select";
   required?: boolean;
   filterable?: boolean;
   includeInFilename?: boolean;
@@ -604,12 +599,15 @@ export { AuthError };
 export async function listReviewsPageAction(
   page = 1,
   category: "all" | "technical" | "metadata" | "history" = "all",
+  reason: import("@/lib/types").ReviewReason | "all" = "all",
 ) {
   requireConfigured();
   await requireAdmin();
   if (!["all", "technical", "metadata", "history"].includes(category))
     throw new Error("Invalid category");
-  return reviewsRepo.listReviewsPage(page, category);
+  if (reason !== "all" && !Object.hasOwn(REVIEW_REASON_LABEL, reason))
+    throw new Error("Invalid review reason");
+  return reviewsRepo.listReviewsPage(page, category, reason);
 }
 
 export async function setArchivePreferencesAction(
