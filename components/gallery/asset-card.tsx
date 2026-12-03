@@ -105,6 +105,7 @@ export function AssetCard({
           "absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-background/80 backdrop-blur transition-opacity",
           asset.is_favourite ? "opacity-100" : "opacity-100",
         )}
+        aria-pressed={asset.is_favourite}
         aria-label={
           asset.is_favourite ? t("Favorilerden çıkar") : t("Favorilere ekle")
         }

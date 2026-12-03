@@ -184,6 +184,7 @@ export function AssetDetailDrawer({
                 }
                 className="absolute right-14 top-3 flex size-9 items-center justify-center rounded-full bg-background/85 backdrop-blur"
                 aria-label={t("Favori")}
+                aria-pressed={asset.is_favourite}
               >
                 <Star
                   className={cn(
