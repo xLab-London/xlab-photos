@@ -1,6 +1,6 @@
 # xLab Photos
 
-An independent photo and video archive. Upload files from your device, browse and search your archive, organize virtual collections, and keep original files intact.
+An independent photo and video archive. Upload files from your device, browse and search your archive, organize albums, and keep original files intact.
 
 **Community is AGPL-3.0, self-hosted, and has one archive with equal users.** There are no user roles, collection permission controls, paid seats or storage product quotas. Physical capacity and operator-configured upload limits still apply.
 
@@ -24,18 +24,23 @@ Set `USER_PASSWORD` privately in your shell before running the account command; 
 
 See [self-hosting](docs/self-hosting.md), [configuration](docs/configuration.md), and [development](docs/development.md).
 
-## Included in 0.1
+## Included in 0.2
 
 - Photos and videos, signed previews, authenticated downloads and personal favourites.
 - Uploads with optional event metadata. An event is not required.
-- Virtual collections, search, tags, custom fields and editable display filenames.
+- Albums, filename/tag/album/custom-field search, upload date filters and editable display names.
+- Generic file-first onboarding, optional events and workspace presentation preferences.
+- Typed custom-field editors, paginated reviews, TR/EN interface, keyboard and mobile controls.
+- Recoverable trash and explicit permanent deletion with an independent erasure journal.
+- Streaming ZIP64 downloads with per-file authorization.
 - Originals stored under stable keys; naming and organization do not move or overwrite them.
 - Local disk or a private S3-compatible bucket.
 - Better Auth email/password sessions and optional SMTP password reset.
 - Durable thumbnail/poster processing with retries and a transactional outbox.
-- An optional operator-run Google Drive workbook importer (`pnpm migrate:drive --help`). Imported files are copied into the archive; Drive is not used for normal viewing or downloads.
+- Optional selected-file [Google Drive import](docs/optional-drive-import.md), enabled only after the operator configures and verifies Google OAuth/Picker.
+- The legacy workbook importer remains an operator migration tool, separate from onboarding.
 
-The first release establishes the independent platform. AI tagging, album suggestions, image generation and advanced enhancement are roadmap items, not active capabilities in this release.
+See [archive behavior and recovery](docs/archive-experience.md). AI tagging, album suggestions, image generation and advanced enhancement are roadmap items, not active capabilities in this release.
 
 ## Community and Cloud
 

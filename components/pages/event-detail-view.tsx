@@ -1,50 +1,70 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import { useMemo, useState } from "react"
-import { useSearchParams } from "next/navigation"
-import { Activity as ActivityIcon, ArrowLeft, Pencil, Upload } from "lucide-react"
-import { useData } from "@/components/data-provider"
-import { Gallery } from "@/components/gallery/gallery"
-import { TagBadge } from "@/components/tag-badge"
-import { EditEventDialog } from "@/components/events/edit-event-dialog"
-import { Button } from "@/components/ui/button"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { formatCount, formatDateTime } from "@/lib/format"
-import { RelativeTime } from "@/components/relative-time"
-import { useAssetPage } from "@/components/gallery/use-asset-page"
-import { useAuth } from "@/components/auth/auth-provider"
+import { useLocale } from "@/components/locale-provider";
+import { useT } from "@/components/use-t";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  Activity as ActivityIcon,
+  ArrowLeft,
+  Pencil,
+  Upload,
+} from "lucide-react";
+import { useData } from "@/components/data-provider";
+import { Gallery } from "@/components/gallery/gallery";
+import { TagBadge } from "@/components/tag-badge";
+import { EditEventDialog } from "@/components/events/edit-event-dialog";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatCount, formatDateTime } from "@/lib/format";
+import { RelativeTime } from "@/components/relative-time";
+import { useAssetPage } from "@/components/gallery/use-asset-page";
+import { useAuth } from "@/components/auth/auth-provider";
 
 export function EventDetailView({ eventId }: { eventId: string }) {
-  const { getEvent, activity } = useData()
-  const { isAdmin } = useAuth()
-  const sp = useSearchParams()
-  const event = getEvent(eventId)
-  const [editOpen, setEditOpen] = useState(sp.get("edit") === "1")
-  const { assets, total, loading, hasMore, loadMore } = useAssetPage({ eventId })
+  const t = useT(),
+    locale = useLocale();
 
-  const photoCount = assets.filter((a) => a.media_type === "photo").length
-  const videoCount = assets.filter((a) => a.media_type === "video").length
+  const { preferences, getEvent, activity } = useData();
+  const { isAdmin } = useAuth();
+  const sp = useSearchParams();
+  const event = getEvent(eventId);
+  const [editOpen, setEditOpen] = useState(sp.get("edit") === "1");
+  const { assets, total, loading, hasMore, loadMore } = useAssetPage({
+    eventId,
+  });
+
+  const photoCount = assets.filter((a) => a.media_type === "photo").length;
+  const videoCount = assets.filter((a) => a.media_type === "video").length;
 
   const eventActivity = useMemo(
     () =>
       activity.filter(
         (a) =>
           a.entity_id === eventId ||
-          (event && a.description.toLowerCase().includes(event.event_name.toLowerCase())),
+          (event &&
+            a.description
+              .toLowerCase()
+              .includes(event.event_name.toLowerCase())),
       ),
     [activity, eventId, event],
-  )
+  );
 
   if (!event) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 px-6 py-24 text-center">
-        <p className="text-sm font-medium">Etkinlik bulunamadı</p>
-        <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/events" />}>
-          Etkinliklere dön
+        <p className="text-sm font-medium">{t("Etkinlik bulunamadı")}</p>
+        <Button
+          variant="outline"
+          size="sm"
+          nativeButton={false}
+          render={<Link href="/events" />}
+        >
+          {t("Etkinliklere dön")}
         </Button>
       </div>
-    )
+    );
   }
 
   return (
@@ -54,19 +74,29 @@ export function EventDetailView({ eventId }: { eventId: string }) {
           href="/events"
           className="mb-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="size-3.5" /> Etkinlikler
+          <ArrowLeft className="size-3.5" /> {t("Etkinlikler")}
         </Link>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
-            <p className="text-sm font-medium text-muted-foreground">{event.company}</p>
-            <h1 className="text-xl font-semibold tracking-tight text-balance">{event.event_name}</h1>
+            <p className="text-sm font-medium text-muted-foreground">
+              {event.company}
+            </p>
+            <h1 className="text-xl font-semibold tracking-tight text-balance">
+              {event.event_name}
+            </h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <span>{event.date_display}</span>
-              <span>Eğitmen: {event.instructor ?? "—"}</span>
-              <span>{formatCount(total)} öğe</span>
               <span>
-                {formatCount(photoCount)} fotoğraf · {formatCount(videoCount)} video
-                {total > assets.length ? " (yüklenen sayfa)" : ""}
+                {t("Eğitmen:")}
+                {event.instructor ?? "—"}
+              </span>
+              <span>
+                {formatCount(total)} {t("öğe")}
+              </span>
+              <span>
+                {formatCount(photoCount)} {t("fotoğraf ·")}
+                {formatCount(videoCount)} video
+                {total > assets.length ? ` (${t("loaded page")})` : ""}
               </span>
             </div>
             {event.tags.length > 0 && (
@@ -77,15 +107,24 @@ export function EventDetailView({ eventId }: { eventId: string }) {
               </div>
             )}
           </div>
-          {isAdmin && (
-          <div className="flex shrink-0 items-center gap-2">
-            <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/upload?event=${event.id}`} />}>
-              <Upload className="size-4" /> Yükle
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-              <Pencil className="size-4" /> Düzenle
-            </Button>
-          </div>
+          {isAdmin && preferences.eventsEnabled && (
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={<Link href={`/upload?event=${event.id}`} />}
+              >
+                <Upload className="size-4" /> {t("Yükle")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEditOpen(true)}
+              >
+                <Pencil className="size-4" /> {t("Düzenle")}
+              </Button>
+            </div>
           )}
         </div>
       </div>
@@ -93,9 +132,11 @@ export function EventDetailView({ eventId }: { eventId: string }) {
       <Tabs defaultValue="photos" className="w-full">
         <div className="px-6 pt-4">
           <TabsList>
-            <TabsTrigger value="photos">Fotoğraflar</TabsTrigger>
-            <TabsTrigger value="details">Detaylar</TabsTrigger>
-            {isAdmin && <TabsTrigger value="activity">Aktivite</TabsTrigger>}
+            <TabsTrigger value="photos">{t("Fotoğraflar")}</TabsTrigger>
+            <TabsTrigger value="details">{t("Detaylar")}</TabsTrigger>
+            {isAdmin && (
+              <TabsTrigger value="activity">{t("Aktivite")}</TabsTrigger>
+            )}
           </TabsList>
         </div>
 
@@ -108,8 +149,12 @@ export function EventDetailView({ eventId }: { eventId: string }) {
             onLoadMore={hasMore ? loadMore : undefined}
             emptyState={
               <>
-                <p className="text-sm font-medium">Bu etkinlikte görsel yok</p>
-                <p className="text-sm text-muted-foreground">Yükle butonuyla bu etkinliğe fotoğraf ekleyin.</p>
+                <p className="text-sm font-medium">
+                  {t("Bu etkinlikte görsel yok")}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {t("Yükle butonuyla bu etkinliğe fotoğraf ekleyin.")}
+                </p>
               </>
             }
           />
@@ -117,21 +162,30 @@ export function EventDetailView({ eventId }: { eventId: string }) {
 
         <TabsContent value="details">
           <div className="grid grid-cols-1 gap-6 p-6 lg:grid-cols-2">
-            <DetailCard title="Metadata">
-              <DetailRow label="Şirket" value={event.company} />
-              <DetailRow label="Etkinlik" value={event.event_name} />
-              <DetailRow label="Tarih" value={event.date_display} />
-              <DetailRow label="Bitiş" value={event.end_date ?? "—"} />
-              <DetailRow label="Yıl" value={event.year ? String(event.year) : "—"} />
-              <DetailRow label="Eğitmen" value={event.instructor ?? "—"} />
-              <DetailRow label="Detay" value={event.details ?? "—"} />
-              <DetailRow label="Durum" value={event.status} />
+            <DetailCard title={t("Metadata")}>
+              <DetailRow label={t("Şirket")} value={event.company} />
+              <DetailRow label={t("Etkinlik")} value={event.event_name} />
+              <DetailRow label={t("Tarih")} value={event.date_display} />
+              <DetailRow label={t("Bitiş")} value={event.end_date ?? "—"} />
+              <DetailRow
+                label={t("Yıl")}
+                value={event.year ? String(event.year) : "—"}
+              />
+              <DetailRow label={t("Eğitmen")} value={event.instructor ?? "—"} />
+              <DetailRow label={t("Detay")} value={event.details ?? "—"} />
+              <DetailRow label={t("Durum")} value={event.status} />
             </DetailCard>
-            <DetailCard title="Kayıt Bilgisi">
-              <DetailRow label="Etkinlik ID" value={event.id} mono />
-              <DetailRow label="Oluşturma" value={formatDateTime(event.created_at)} />
-              <DetailRow label="Güncelleme" value={formatDateTime(event.updated_at)} />
-              <DetailRow label="Öğe sayısı" value={String(total)} />
+            <DetailCard title={t("Kayıt Bilgisi")}>
+              <DetailRow label={t("Etkinlik ID")} value={event.id} mono />
+              <DetailRow
+                label={t("Oluşturma")}
+                value={formatDateTime(event.created_at, locale)}
+              />
+              <DetailRow
+                label={t("Güncelleme")}
+                value={formatDateTime(event.updated_at, locale)}
+              />
+              <DetailRow label={t("Öğe sayısı")} value={String(total)} />
             </DetailCard>
           </div>
         </TabsContent>
@@ -153,31 +207,57 @@ export function EventDetailView({ eventId }: { eventId: string }) {
                 ))}
               </ul>
             ) : (
-              <p className="py-12 text-center text-sm text-muted-foreground">Bu etkinlik için aktivite kaydı yok.</p>
+              <p className="py-12 text-center text-sm text-muted-foreground">
+                {t("Bu etkinlik için aktivite kaydı yok.")}
+              </p>
             )}
           </div>
         </TabsContent>
       </Tabs>
 
-      <EditEventDialog event={event} open={editOpen} onOpenChange={setEditOpen} />
+      <EditEventDialog
+        event={event}
+        open={editOpen}
+        onOpenChange={setEditOpen}
+      />
     </div>
-  )
+  );
 }
 
-function DetailCard({ title, children }: { title: string; children: React.ReactNode }) {
+function DetailCard({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <section className="rounded-lg border border-border bg-card">
-      <h2 className="border-b border-border px-4 py-3 text-sm font-semibold">{title}</h2>
+      <h2 className="border-b border-border px-4 py-3 text-sm font-semibold">
+        {title}
+      </h2>
       <div className="flex flex-col gap-2 px-4 py-3">{children}</div>
     </section>
-  )
+  );
 }
 
-function DetailRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+function DetailRow({
+  label,
+  value,
+  mono,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+}) {
   return (
     <div className="flex items-start justify-between gap-4 text-sm">
       <span className="shrink-0 text-muted-foreground">{label}</span>
-      <span className={`min-w-0 break-words text-right font-medium ${mono ? "font-mono text-xs" : ""}`}>{value}</span>
+      <span
+        className={`min-w-0 break-words text-right font-medium ${mono ? "font-mono text-xs" : ""}`}
+      >
+        {value}
+      </span>
     </div>
-  )
+  );
 }

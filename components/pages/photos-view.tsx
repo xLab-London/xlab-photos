@@ -1,36 +1,45 @@
-"use client"
+"use client";
 
-import { useMemo } from "react"
-import { useSearchParams } from "next/navigation"
-import { PageHeader } from "@/components/page-header"
-import { FilterBar } from "@/components/gallery/filter-bar"
-import { Gallery } from "@/components/gallery/gallery"
-import { parseFilters } from "@/lib/data/filter"
-import { useAssetPage } from "@/components/gallery/use-asset-page"
-import { Button } from "@/components/ui/button"
+import { useMemo } from "react";
+import { useSearchParams } from "next/navigation";
+import { useT } from "@/components/use-t";
+import { PageHeader } from "@/components/page-header";
+import { FilterBar } from "@/components/gallery/filter-bar";
+import { Gallery } from "@/components/gallery/gallery";
+import { parseFilters } from "@/lib/data/filter";
+import { useAssetPage } from "@/components/gallery/use-asset-page";
+import { Button } from "@/components/ui/button";
 
 export function PhotosView() {
-  const sp = useSearchParams()
-  const openAsset = sp.get("asset")
-  const filters = useMemo(() => parseFilters(new URLSearchParams(sp.toString())), [sp])
-  const { assets, total, loading, error, hasMore, loadMore, refresh } = useAssetPage({ filters })
+  const t = useT();
+  const sp = useSearchParams();
+  const openAsset = sp.get("asset");
+  const filters = useMemo(
+    () => parseFilters(new URLSearchParams(sp.toString())),
+    [sp],
+  );
+  const { assets, total, loading, error, hasMore, loadMore, refresh } =
+    useAssetPage({ filters });
 
   return (
     <div>
       <PageHeader
-        title="Fotoğraflar"
+        title={t("Files")}
         description={
           loading && assets.length === 0
-            ? "Galeri yükleniyor…"
-            : `${total.toLocaleString("tr-TR")} öğe · filtrelerle arşivi daraltın`
+            ? t("Loading files…")
+            : `${total.toLocaleString()} ${t("items")} · ${t("Filter your archive")}`
         }
       />
       <FilterBar />
       {error && (
         <div className="mx-6 mb-4 flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
-          <span>Galeri yüklenemedi: {error}</span>
+          <span>
+            {t("Galeri yüklenemedi:")}
+            {error}
+          </span>
           <Button size="sm" variant="outline" onClick={refresh}>
-            Yeniden dene
+            {t("Yeniden dene")}
           </Button>
         </div>
       )}
@@ -42,5 +51,5 @@ export function PhotosView() {
         loading={loading && assets.length === 0}
       />
     </div>
-  )
+  );
 }

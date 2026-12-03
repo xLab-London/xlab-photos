@@ -1,79 +1,156 @@
-"use client"
-
-import Link from "next/link"
-import { useMemo } from "react"
-import { CheckCircle2, ChevronRight, ListChecks } from "lucide-react"
-import { useData } from "@/components/data-provider"
-import { PageHeader } from "@/components/page-header"
-import { Button } from "@/components/ui/button"
-import { REVIEW_REASON_LABEL } from "@/lib/labels"
-import { RelativeTime } from "@/components/relative-time"
-import { toast } from "sonner"
-
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useData } from "@/components/data-provider";
+import { useT } from "@/components/use-t";
+import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { listReviewsPageAction } from "@/lib/actions/data";
+import type { ReviewCategory } from "@/lib/repositories/reviews";
+import { REVIEW_REASON_LABEL } from "@/lib/labels";
 export function ReviewView() {
-  const { reviews, resolveReview } = useData()
-  const open = useMemo(() => reviews.filter((r) => !r.resolved), [reviews])
-
-  const linkFor = (entityType: string, entityId: string) =>
-    entityType === "event" ? `/events/${entityId}` : `/photos?asset=${entityId}`
-
+  const { resolveReview, revision } = useData(),
+    t = useT();
+  const [page, setPage] = useState(1),
+    [category, setCategory] = useState<ReviewCategory>("all"),
+    [result, setResult] = useState<Awaited<
+      ReturnType<typeof listReviewsPageAction>
+    > | null>(null),
+    [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    setResult(null);
+    setError("");
+    void listReviewsPageAction(page, category)
+      .then((r) => {
+        if (active) {
+          if (page > 1 && r.items.length === 0) {
+            setPage(page - 1);
+            return;
+          }
+          setResult(r);
+        }
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [page, category, revision]);
   return (
     <div>
-      <PageHeader
-        title="İnceleme Bekleyenler"
-        description="Eksik veya tutarsız metadata içeren öğeler. Değerler tahmin edilmez, incelemenizi bekler."
-      />
-
-      {open.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 px-6 py-24 text-center">
-          <div className="flex size-12 items-center justify-center rounded-full bg-success/10">
-            <CheckCircle2 className="size-6 text-success" />
-          </div>
-          <p className="text-sm font-medium">İnceleme bekleyen öğe yok</p>
-          <p className="max-w-sm text-sm text-muted-foreground">Tüm metadata güncel görünüyor.</p>
-        </div>
-      ) : (
-        <div className="p-6">
-          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
-            {open.map((item) => (
-              <li key={item.id} className="flex items-center gap-3 px-4 py-3">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-warning/10">
-                  <ListChecks className="size-4 text-warning" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded bg-warning/10 px-1.5 py-0.5 text-[11px] font-medium text-warning">
-                      {REVIEW_REASON_LABEL[item.reason]}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                  <RelativeTime iso={item.created_at} />
-                </span>
-                  </div>
-                  <p className="mt-1 truncate text-sm text-pretty">{item.note}</p>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  nativeButton={false}
-                  render={<Link href={linkFor(item.entity_type, item.entity_id)} />}
-                >
-                  Aç <ChevronRight className="size-3.5" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    resolveReview(item.id)
-                    toast.success("İnceleme çözümlendi olarak işaretlendi")
-                  }}
-                >
-                  Çözümle
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <PageHeader title={t("Review")} />
+      <div className="space-y-4 p-6">
+        <select
+          aria-label={t("Review")}
+          value={category}
+          className="rounded border bg-background p-2"
+          onChange={(e) => {
+            setCategory(e.target.value as ReviewCategory);
+            setPage(1);
+          }}
+        >
+          {(["all", "technical", "metadata", "history"] as const).map(
+            (c, i) => (
+              <option key={c} value={c}>
+                {t(
+                  [
+                    "All",
+                    "Technical errors",
+                    "Missing information",
+                    "Import history",
+                  ][i],
+                )}
+              </option>
+            ),
+          )}
+        </select>
+        {error ? (
+          <p role="alert">{error}</p>
+        ) : !result ? (
+          <p role="status">{t("Loading…")}</p>
+        ) : (
+          <>
+            <p>
+              {result.total} · {page}/
+              {Math.max(1, Math.ceil(result.total / result.pageSize))}
+            </p>
+            {!result.items.length ? (
+              <p>{t("No open reviews")}</p>
+            ) : (
+              <ul className="divide-y rounded border">
+                {result.items.map((r) => (
+                  <li
+                    key={r.id}
+                    className="flex flex-wrap items-center gap-3 p-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs text-muted-foreground">
+                        {t(
+                          r.category === "history"
+                            ? "Import history"
+                            : r.category === "technical"
+                              ? "Technical errors"
+                              : "Missing information",
+                        )}{" "}
+                        · {t(REVIEW_REASON_LABEL[r.reason])}
+                      </p>
+                      <p>{t(r.note)}</p>
+                      {!r.targetExists && (
+                        <p className="text-xs">
+                          {t("The original import record is retained.")}
+                        </p>
+                      )}
+                    </div>
+                    {r.targetExists && (
+                      <Button
+                        variant="outline"
+                        nativeButton={false}
+                        render={
+                          <Link
+                            href={
+                              r.entity_type === "event"
+                                ? `/events/${r.entity_id}`
+                                : `/photos?asset=${r.entity_id}`
+                            }
+                          />
+                        }
+                      >
+                        {t("Open")}
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        void resolveReview(r.id).catch(() => undefined)
+                      }
+                    >
+                      {t("Resolve")}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                {t("Previous")}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={page * result.pageSize >= result.total}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                {t("Next")}
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
     </div>
-  )
+  );
 }

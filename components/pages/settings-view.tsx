@@ -1,214 +1,205 @@
-"use client"
-
-import { useEffect, useMemo, useState } from "react"
-import { CheckCircle2, CloudUpload } from "lucide-react"
-import type { StorageStatus } from "@/lib/storage/status"
-import { useData } from "@/components/data-provider"
-import { PageHeader } from "@/components/page-header"
-import { Switch } from "@/components/ui/switch"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { FieldDefinitions } from "@/components/settings/field-definitions"
-import { generateDisplayFilename } from "@/lib/assets"
-import { formatCount } from "@/lib/format"
-
-function Section({
-  title,
-  description,
-  children,
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useData } from "@/components/data-provider";
+import { useAuth } from "@/components/auth/auth-provider";
+import { useT } from "@/components/use-t";
+import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { FieldDefinitions } from "@/components/settings/field-definitions";
+import {
+  getArchiveSummaryAction,
+  saveArchiveSettingsAction,
+  getCatalogAction,
+} from "@/lib/actions/data";
+import type { StorageStatus } from "@/lib/storage/status";
+import { formatBytes } from "@/lib/format";
+import { toast } from "sonner";
+export function SettingsView({
+  _storageStatus,
+  ...props
 }: {
-  title: string
-  description?: string
-  children: React.ReactNode
+  storageStatus?: StorageStatus;
+  _storageStatus?: StorageStatus;
 }) {
-  return (
-    <section className="rounded-lg border border-border bg-card">
-      <div className="border-b border-border px-4 py-3">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
-      </div>
-      <div className="p-4">{children}</div>
-    </section>
-  )
-}
-
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="rounded-md border border-border p-3">
-      <p className="text-lg font-semibold tabular-nums">{typeof value === "number" ? formatCount(value) : value}</p>
-      <p className="text-xs text-muted-foreground">{label}</p>
-    </div>
-  )
-}
-
-export function SettingsView({ storageStatus }: { storageStatus: StorageStatus }) {
-  const { events, tags, namingRules, setNamingRules } = useData()
-  const [archiveStats, setArchiveStats] = useState({ photos: 0, videos: 0, total: 0, companies: 0 })
-
+  const { preferences, namingRules, refreshCatalog } = useData(),
+    { edition, profile } = useAuth(),
+    t = useT();
+  const [p, setP] = useState(preferences),
+    [template, setTemplate] = useState(namingRules.template),
+    [summary, setSummary] = useState<Awaited<
+      ReturnType<typeof getArchiveSummaryAction>
+    > | null>(null),
+    [name, setName] = useState(""),
+    [saving, setSaving] = useState(false),
+    [error, setError] = useState("");
   useEffect(() => {
-    void import("@/lib/actions/data").then(({ getDashboardStatsAction }) =>
-      getDashboardStatsAction()
-        .then((s) =>
-          setArchiveStats({
-            photos: s.photos,
-            videos: s.videos,
-            total: s.photos + s.videos,
-            companies: s.companies,
-          }),
-        )
-        .catch(console.error),
-    )
-  }, [events.length, tags.length])
-
-  const sampleName = generateDisplayFilename({
-    event: { company: "Örnek A.Ş.", event_name: "Takım Günü", start_date: "2026-09-17", instructor: "Ayşe Demir" },
-    sequence: 1,
-    extension: "jpg",
-    rules: namingRules,
-  })
-
+    getArchiveSummaryAction()
+      .then((s) => {
+        setSummary(s);
+        setName(s.name);
+      })
+      .catch((e) => setError(e.message));
+  }, []);
+  const capacity = (bytes: number) =>
+    bytes >= 1e12
+      ? `${(bytes / 1e12).toLocaleString(p.locale, { maximumFractionDigits: 2 })} TB`
+      : `${(bytes / 1e9).toLocaleString(p.locale, { maximumFractionDigits: 2 })} GB`;
+  const save = async () => {
+    setSaving(true);
+    try {
+      await saveArchiveSettingsAction({
+        name,
+        preferences: p,
+        namingRules: { ...namingRules, template },
+      });
+      refreshCatalog(await getCatalogAction());
+      toast.success(t("Saved"));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("Failed"));
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <div>
-      <PageHeader title="Ayarlar" description="Arşiv, adlandırma kuralları, etiketler ve depolama yapılandırması." />
-
-      <div className="mx-auto flex max-w-3xl flex-col gap-6 p-6">
-        <Section title="Arşiv" description="Veritabanı kaynaklı arşiv istatistikleri.">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Stat label="Etkinlik" value={events.length} />
-            <Stat label="Şirket" value={archiveStats.companies} />
-            <Stat label="Toplam öğe" value={archiveStats.total} />
-            <Stat label="Fotoğraf" value={archiveStats.photos} />
-            <Stat label="Video" value={archiveStats.videos} />
-            <Stat label="Etiket" value={tags.length} />
-          </div>
-        </Section>
-
-        {/* Naming rules */}
-        <Section title="Adlandırma Kuralları" description="Yüklenen dosyalara uygulanan standart görünen ad şablonu.">
-          <div className="flex flex-col gap-4">
-            <div>
-              <p className="mb-1 text-xs text-muted-foreground">Şablon</p>
-              <code className="block rounded-md bg-muted px-3 py-2 text-xs">{namingRules.template}</code>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-medium">Sıra numarası basamağı</p>
-                <p className="text-xs text-muted-foreground">Sıfır ile doldurulan sıra uzunluğu.</p>
-              </div>
-              <Select
-                value={String(namingRules.sequencePadding)}
-                onValueChange={(v) => setNamingRules({ ...namingRules, sequencePadding: Number(v) })}
-                items={{ "2": "2", "3": "3", "4": "4", "5": "5" }}
-              >
-                <SelectTrigger size="sm" className="h-8 w-20">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {["2", "3", "4", "5"].map((n) => (
-                    <SelectItem key={n} value={n}>
-                      {n}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-medium">Eğitmeni dahil et</p>
-                <p className="text-xs text-muted-foreground">Dosya adına eğitmen bilgisini ekler.</p>
-              </div>
-              <Switch
-                checked={namingRules.includeInstructor}
-                onCheckedChange={(v) => setNamingRules({ ...namingRules, includeInstructor: Boolean(v) })}
-              />
-            </div>
-            <div>
-              <p className="mb-1 text-xs text-muted-foreground">Örnek görünen ad</p>
-              <code className="block rounded-md bg-muted px-3 py-2 font-mono text-xs text-foreground">{sampleName}</code>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Görünen ad yalnızca veritabanındaki display_filename alanını değiştirir; depolanan dosya hiçbir zaman
-              yeniden adlandırılmaz.
-            </p>
-          </div>
-        </Section>
-
-        <Section
-          title="Custom fields"
-          description="Event and asset fields for this workspace. Company and Instructor are seeded from the previous fixed columns."
-        >
-          <FieldDefinitions />
-        </Section>
-
-        {/* Tags */}
-        <Section title="Etiketler" description={`Arşivde tanımlı ${tags.length} etiket.`}>
-          <div className="flex flex-wrap gap-1.5">
-            {tags.map((t) => (
-              <span key={t} className="rounded-full bg-secondary px-2 py-0.5 text-xs">
-                {t}
-              </span>
+      <PageHeader title={t("Settings")} />
+      <div className="mx-auto max-w-3xl space-y-6 p-6">
+        <section className="space-y-3 rounded-lg border p-4">
+          <h2 className="font-semibold">{t("Archive")}</h2>
+          <p className="text-sm">{profile.email}</p>
+          <label className="flex flex-col gap-1 text-sm">
+            {t("Workspace name")}
+            <Input value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            {t("Language")}
+            <select
+              value={p.locale}
+              onChange={(e) =>
+                setP({ ...p, locale: e.target.value as "tr" | "en" })
+              }
+              className="rounded border bg-background p-2"
+            >
+              <option value="en">{t("English")}</option>
+              <option value="tr">{t("Türkçe")}</option>
+            </select>
+          </label>
+        </section>
+        <section className="space-y-3 rounded-lg border p-4">
+          <h2 className="font-semibold">{t("Optional features")}</h2>
+          <label className="flex gap-2">
+            <input
+              type="checkbox"
+              checked={p.eventsEnabled}
+              onChange={(e) => setP({ ...p, eventsEnabled: e.target.checked })}
+            />
+            {t("Optional events")}
+          </label>
+          {p.eventsEnabled &&
+            (["company", "instructor"] as const).map((key, i) => (
+              <label key={key} className="flex gap-2">
+                <input
+                  type="checkbox"
+                  checked={p.visibleEventFields.includes(key)}
+                  onChange={(e) =>
+                    setP({
+                      ...p,
+                      visibleEventFields: e.target.checked
+                        ? [...new Set([...p.visibleEventFields, key])]
+                        : p.visibleEventFields.filter((k) => k !== key),
+                    })
+                  }
+                />
+                {t(i ? "Instructor" : "Company")}
+              </label>
             ))}
-          </div>
-        </Section>
-
-        {/* Storage */}
-        <Section title="Depolama" description="Bağlantı durumu yalnızca gösterilir. Gizli değerler açığa çıkarılmaz.">
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-3">
-              <span
-                className={`flex size-10 items-center justify-center rounded-md ${
-                  storageStatus.configured ? "bg-success/10 text-success" : "bg-warning/10 text-warning"
-                }`}
-              >
-                <CloudUpload className="size-5" />
-              </span>
-              <div className="flex-1">
-                <p className="flex items-center gap-1.5 text-sm font-medium">
-                  {storageStatus.provider}
-                  {storageStatus.configured ? (
-                    <span className="inline-flex items-center gap-1 text-success">
-                      <CheckCircle2 className="size-3.5" /> Bağlı
-                    </span>
-                  ) : (
-                    <span className="text-warning">Bağlantı bekleniyor</span>
-                  )}
-                </p>
-                <p className="text-xs text-muted-foreground">Bucket: {storageStatus.bucket}</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Stat label="Orijinal öğe" value={archiveStats.total} />
-              <Stat label="Küçük resim" value="İmzalı önizleme" />
-              <Stat label="Türev (upscale vb.)" value={0} />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Arşiv genel erişime açık değildir; özel bir bucket kullanılır. Önizlemeler imzalı URL&apos;ler üzerinden
-              sunulur. Kimlik bilgileri sunucu tarafı ortam değişkenlerinde saklanır ve tarayıcıya hiçbir zaman
-              gönderilmez.
-            </p>
-          </div>
-        </Section>
-
-        {/* Import */}
-        <Section
-          title="İçe Aktarma"
-          description="Google Drive yalnızca geçmiş arşivin tek seferlik aktarımı için bir kaynaktır; uygulama çalışma zamanında kullanılmaz."
+          <Link href="/import" className="inline-block underline">
+            {t("Import")}
+          </Link>
+        </section>
+        <section className="space-y-3 rounded-lg border p-4">
+          <h2 className="font-semibold">{t("Naming")}</h2>
+          <select
+            className="w-full rounded border bg-background p-2"
+            value={p.namingMode}
+            onChange={(e) =>
+              setP({
+                ...p,
+                namingMode: e.target.value as "original" | "template",
+              })
+            }
+          >
+            <option value="original">{t("Preserve original names")}</option>
+            <option value="template">{t("Use naming template")}</option>
+          </select>
+          {p.namingMode === "template" && (
+            <Input
+              aria-label={t("Use naming template")}
+              value={template}
+              onChange={(e) => setTemplate(e.target.value)}
+            />
+          )}
+        </section>
+        <Button
+          disabled={saving || !summary || !name.trim()}
+          onClick={() => void save()}
         >
-          <div className="flex flex-col gap-3">
-            <div className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-              <p className="font-medium text-foreground">Geliştirici CLI</p>
-              <p className="mt-1">
-                Aktarım yalnızca <code className="text-foreground">pnpm migrate:drive --excel …</code> ile çalışır.
-                Google anahtarları sunucu ortamındadır (<code className="text-foreground">NEXT_PUBLIC_*</code> yok).
-                Drive salt okunurdur; katalog xlsx repoya eklenmez.
-              </p>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Aktarım sırasında Drive üzerindeki adlar değiştirilmez. Görünen adlar uygulama adlandırma kurallarıyla
-              üretilir.
-            </p>
-          </div>
-        </Section>
+          {t("Save")}
+        </Button>
+        <section className="space-y-3 rounded-lg border p-4">
+          <h2 className="font-semibold">{t("Custom fields")}</h2>
+          <FieldDefinitions />
+        </section>
+        {edition === "cloud" && (
+          <section className="space-y-2 rounded-lg border p-4">
+            {error && <p role="alert">{error}</p>}
+            {summary ? (
+              <>
+                <p>
+                  {t("Storage used")}: {capacity(summary.bytes)}
+                  {summary.plan !== "internal" &&
+                  summary.max_storage_bytes != null
+                    ? ` / ${capacity(summary.max_storage_bytes)}`
+                    : ""}
+                </p>
+                {summary.plan !== "internal" &&
+                  summary.max_storage_bytes != null && (
+                    <p>
+                      {t("Remaining storage")}:{" "}
+                      {capacity(
+                        Math.max(0, summary.max_storage_bytes - summary.bytes),
+                      )}
+                    </p>
+                  )}
+                <p>
+                  {t("Members")}: {summary.members}
+                  {summary.plan !== "internal" && summary.max_members != null
+                    ? ` / ${summary.max_members}`
+                    : ""}
+                </p>
+                {summary.plan !== "internal" && summary.max_members != null && (
+                  <p>
+                    {t("Available seats")}:{" "}
+                    {Math.max(0, summary.max_members - summary.members)}
+                  </p>
+                )}
+                {summary.plan === "internal" && (
+                  <p>
+                    {t("Internal workspace")} · {t("No commercial quota")}
+                  </p>
+                )}
+                <Link href="/users" className="underline">
+                  {t("Users")}
+                </Link>
+              </>
+            ) : (
+              <p>{t("Loading…")}</p>
+            )}
+          </section>
+        )}
       </div>
     </div>
-  )
+  );
 }

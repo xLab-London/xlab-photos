@@ -1,49 +1,64 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import { useEffect, useMemo, useState } from "react"
-import { Plus, Search } from "lucide-react"
-import { useData } from "@/components/data-provider"
-import { PageHeader } from "@/components/page-header"
-import { CreateEventDialog } from "@/components/events/create-event-dialog"
-import { TagBadge } from "@/components/tag-badge"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { formatCount } from "@/lib/format"
-import { listEventsWithCountsAction } from "@/lib/actions/data"
-import { useAuth } from "@/components/auth/auth-provider"
-import type { EventListItem } from "@/lib/catalog-types"
+import { useT } from "@/components/use-t";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { Plus, Search } from "lucide-react";
+import { useData } from "@/components/data-provider";
+import { PageHeader } from "@/components/page-header";
+import { CreateEventDialog } from "@/components/events/create-event-dialog";
+import { TagBadge } from "@/components/tag-badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { formatCount } from "@/lib/format";
+import { listEventsWithCountsAction } from "@/lib/actions/data";
+import { useAuth } from "@/components/auth/auth-provider";
+import type { EventListItem } from "@/lib/catalog-types";
 
-const ALL = "__all__"
+const ALL = "__all__";
 
 export function EventsView() {
-  const { events } = useData()
-  const { isAdmin } = useAuth()
-  const [company, setCompany] = useState(ALL)
-  const [year, setYear] = useState(ALL)
-  const [q, setQ] = useState("")
-  const [items, setItems] = useState<EventListItem[]>([])
-  const [loading, setLoading] = useState(true)
+  const t = useT();
+
+  const { events, preferences } = useData();
+  const { isAdmin } = useAuth();
+  const [company, setCompany] = useState(ALL);
+  const [year, setYear] = useState(ALL);
+  const [q, setQ] = useState("");
+  const [items, setItems] = useState<EventListItem[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let cancelled = false
-    setLoading(true)
+    let cancelled = false;
+    setLoading(true);
     void listEventsWithCountsAction()
       .then((data) => {
-        if (!cancelled) setItems(data)
+        if (!cancelled) setItems(data);
       })
       .catch(console.error)
       .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-  }, [events])
+        if (!cancelled) setLoading(false);
+      });
+  }, [events]);
 
-  const companies = useMemo(() => Array.from(new Set(events.map((e) => e.company))).sort(), [events])
-  const years = useMemo(
-    () => Array.from(new Set(events.map((e) => e.year).filter(Boolean) as number[])).sort((a, b) => b - a),
+  const companies = useMemo(
+    () => Array.from(new Set(events.map((e) => e.company))).sort(),
     [events],
-  )
+  );
+  const years = useMemo(
+    () =>
+      Array.from(
+        new Set(events.map((e) => e.year).filter(Boolean) as number[]),
+      ).sort((a, b) => b - a),
+    [events],
+  );
 
   const filtered = useMemo(
     () =>
@@ -52,40 +67,59 @@ export function EventsView() {
         .filter((i) => (year === ALL ? true : String(i.event.year) === year))
         .filter((i) =>
           q
-            ? `${i.event.company} ${i.event.event_name}`.toLowerCase().includes(q.toLowerCase())
+            ? `${i.event.company} ${i.event.event_name}`
+                .toLowerCase()
+                .includes(q.toLowerCase())
             : true,
         )
-        .sort((a, b) => (b.event.start_date ?? "").localeCompare(a.event.start_date ?? "")),
+        .sort((a, b) =>
+          (b.event.start_date ?? "").localeCompare(a.event.start_date ?? ""),
+        ),
     [items, company, year, q],
-  )
+  );
 
-  const companyItems = { [ALL]: "Tüm şirketler", ...Object.fromEntries(companies.map((c) => [c, c])) }
-  const yearItems = { [ALL]: "Tüm yıllar", ...Object.fromEntries(years.map((y) => [String(y), String(y)])) }
+  const companyItems = {
+    [ALL]: "Tüm şirketler",
+    ...Object.fromEntries(companies.map((c) => [c, c])),
+  };
+  const yearItems = {
+    [ALL]: "Tüm yıllar",
+    ...Object.fromEntries(years.map((y) => [String(y), String(y)])),
+  };
 
   return (
     <div>
       <PageHeader
-        title="Etkinlikler"
-        description="Her etkinlik bir veritabanı kaydıdır; fiziksel depolama yapısına bağlı değildir."
+        title={t("Etkinlikler")}
+        description={t("İsterseniz dosyaları etkinliklerle ilişkilendirin.")}
       >
-        {isAdmin && (
-        <CreateEventDialog
-          redirectOnCreate
-          trigger={
-            <Button size="sm">
-              <Plus className="size-4" /> Yeni Etkinlik
-            </Button>
-          }
-        />
+        {isAdmin && preferences.eventsEnabled && (
+          <CreateEventDialog
+            redirectOnCreate
+            trigger={
+              <Button size="sm">
+                <Plus className="size-4" /> {t("Yeni Etkinlik")}
+              </Button>
+            }
+          />
         )}
       </PageHeader>
 
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-6 py-3">
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Etkinlik ara..." className="h-9 pl-8" />
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t("Etkinlik ara...")}
+            className="h-9 pl-8"
+          />
         </div>
-        <Select value={company} onValueChange={(v) => setCompany(v ?? ALL)} items={companyItems}>
+        <Select
+          value={company}
+          onValueChange={(v) => setCompany(v ?? ALL)}
+          items={companyItems}
+        >
           <SelectTrigger size="sm" className="h-9 min-w-[150px]">
             <SelectValue />
           </SelectTrigger>
@@ -97,7 +131,11 @@ export function EventsView() {
             ))}
           </SelectContent>
         </Select>
-        <Select value={year} onValueChange={(v) => setYear(v ?? ALL)} items={yearItems}>
+        <Select
+          value={year}
+          onValueChange={(v) => setYear(v ?? ALL)}
+          items={yearItems}
+        >
           <SelectTrigger size="sm" className="h-9 min-w-[120px]">
             <SelectValue />
           </SelectTrigger>
@@ -112,9 +150,13 @@ export function EventsView() {
       </div>
 
       {loading && items.length === 0 ? (
-        <p className="px-6 py-24 text-center text-sm text-muted-foreground">Etkinlikler yükleniyor…</p>
+        <p className="px-6 py-24 text-center text-sm text-muted-foreground">
+          {t("Etkinlikler yükleniyor…")}
+        </p>
       ) : filtered.length === 0 ? (
-        <p className="px-6 py-24 text-center text-sm text-muted-foreground">Etkinlik bulunamadı.</p>
+        <p className="px-6 py-24 text-center text-sm text-muted-foreground">
+          {t("Etkinlik bulunamadı.")}
+        </p>
       ) : (
         <div className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map(({ event, assetCount, coverAssetId }) => (
@@ -134,16 +176,18 @@ export function EventsView() {
                   />
                 ) : (
                   <div className="flex size-full items-center justify-center text-xs text-muted-foreground">
-                    Görsel yok
+                    {t("Görsel yok")}
                   </div>
                 )}
                 <span className="absolute bottom-2 right-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-medium text-white">
-                  {formatCount(assetCount)} öğe
+                  {formatCount(assetCount)} {t("öğe")}
                 </span>
               </div>
               <div className="flex flex-1 flex-col gap-2 p-3">
                 <div>
-                  <p className="truncate text-sm font-semibold">{event.event_name}</p>
+                  <p className="truncate text-sm font-semibold">
+                    {event.event_name}
+                  </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {event.company} · {event.date_display}
                   </p>
@@ -161,5 +205,5 @@ export function EventsView() {
         </div>
       )}
     </div>
-  )
+  );
 }

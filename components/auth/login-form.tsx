@@ -1,35 +1,40 @@
-"use client"
+"use client";
 
-import { useState, type FormEvent } from "react"
-import { createAuthClient } from "better-auth/react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Images } from "lucide-react"
-import { safeNextPath } from "@/lib/security/redirect"
+import { useT } from "@/components/use-t";
+import { useState, type FormEvent } from "react";
+import { createAuthClient } from "better-auth/react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Images } from "lucide-react";
+import { safeNextPath } from "@/lib/security/redirect";
 
 export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
+  const t = useT();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setLoading(true)
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
     try {
-      const auth = createAuthClient()
-      const { error: signInError } = await auth.signIn.email({ email, password })
+      const auth = createAuthClient();
+      const { error: signInError } = await auth.signIn.email({
+        email,
+        password,
+      });
       if (signInError) {
-        setError(signInError.message ?? "Giriş yapılamadı")
-        return
+        setError(signInError.message ?? "Giriş yapılamadı");
+        return;
       }
-      window.location.href = safeNextPath(nextPath)
+      window.location.href = safeNextPath(nextPath);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign-in failed")
+      setError(err instanceof Error ? err.message : "Sign-in failed");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
   }
 
@@ -41,14 +46,21 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
             <Images className="size-6" />
           </span>
           <div>
-            <h1 className="text-xl font-semibold tracking-tight">xLab Photos</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Fotoğraf arşivinize giriş yapın.</p>
+            <h1 className="text-xl font-semibold tracking-tight">
+              xLab Photos
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t("Sign in to your photo archive.")}
+            </p>
           </div>
         </div>
 
-        <form onSubmit={onSubmit} className="space-y-4 rounded-lg border border-border bg-card p-6 shadow-sm">
+        <form
+          onSubmit={onSubmit}
+          className="space-y-4 rounded-lg border border-border bg-card p-6 shadow-sm"
+        >
           <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
+            <Label htmlFor="email">{t("Email")}</Label>
             <Input
               id="email"
               type="email"
@@ -59,7 +71,7 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
+            <Label htmlFor="password">{t("Password")}</Label>
             <Input
               id="password"
               type="password"
@@ -71,14 +83,16 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? "Signing in…" : "Sign in"}
+            {t(loading ? "Signing in…" : "Sign in")}
           </Button>
         </form>
 
         <p className="text-center text-xs text-muted-foreground">
-          <a href="/reset-password" className="underline">Parolanızı mı unuttunuz?</a>
+          <a href="/reset-password" className="underline">
+            {t("Forgot your password?")}
+          </a>
         </p>
       </div>
     </div>
-  )
+  );
 }
