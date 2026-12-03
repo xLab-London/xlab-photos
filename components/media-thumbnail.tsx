@@ -1,39 +1,47 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import { ImageOff, Play } from "lucide-react"
-import { cn } from "@/lib/utils"
-import type { Asset } from "@/lib/types"
+import { useT } from "@/components/use-t";
+import { useEffect, useState } from "react";
+import { ImageOff, Play } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { Asset } from "@/lib/types";
 
 /**
  * Resolves previews through /api/media/[id]/preview which issues a short-lived
  * signed URL (with image transform when available). Never assumes permanent URLs.
  */
 function resolveThumbnail(asset: Asset): string | null {
-  if (asset.thumbnail_url) return asset.thumbnail_url
-  if (asset.status !== "ready") return null
-  return `/api/media/${asset.id}/preview`
+  if (asset.thumbnail_url) return asset.thumbnail_url;
+  if (asset.status !== "ready") return null;
+  return `/api/media/${asset.id}/preview`;
 }
 
 interface MediaThumbnailProps {
-  asset: Asset
-  className?: string
-  sizes?: string
+  asset: Asset;
+  className?: string;
+  sizes?: string;
 }
 
-export function MediaThumbnail({ asset, className, sizes }: MediaThumbnailProps) {
-  const src = resolveThumbnail(asset)
-  const [loaded, setLoaded] = useState(false)
-  const [errored, setErrored] = useState(false)
+export function MediaThumbnail({
+  asset,
+  className,
+  sizes,
+}: MediaThumbnailProps) {
+  const t = useT();
+  const src = resolveThumbnail(asset);
+  const [loaded, setLoaded] = useState(false);
+  const [errored, setErrored] = useState(false);
 
   useEffect(() => {
-    setLoaded(false)
-    setErrored(false)
-  }, [src])
+    setLoaded(false);
+    setErrored(false);
+  }, [src]);
 
   return (
     <div className={cn("relative overflow-hidden bg-muted", className)}>
-      {!loaded && !errored && <div className="absolute inset-0 animate-pulse bg-muted" />}
+      {!loaded && !errored && (
+        <div className="absolute inset-0 animate-pulse bg-muted" />
+      )}
       {src && !errored ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -42,7 +50,7 @@ export function MediaThumbnail({ asset, className, sizes }: MediaThumbnailProps)
           loading="lazy"
           sizes={sizes}
           ref={(node) => {
-            if (node?.complete && node.naturalWidth > 0) setLoaded(true)
+            if (node?.complete && node.naturalWidth > 0) setLoaded(true);
           }}
           onLoad={() => setLoaded(true)}
           onError={() => setErrored(true)}
@@ -54,7 +62,7 @@ export function MediaThumbnail({ asset, className, sizes }: MediaThumbnailProps)
       ) : (
         <div className="flex size-full flex-col items-center justify-center gap-1 text-muted-foreground">
           <ImageOff className="size-5" />
-          <span className="text-[10px]">Önizleme yok</span>
+          <span className="text-[10px]">{t("No preview")}</span>
         </div>
       )}
       {asset.media_type === "video" && (
@@ -64,5 +72,5 @@ export function MediaThumbnail({ asset, className, sizes }: MediaThumbnailProps)
         </span>
       )}
     </div>
-  )
+  );
 }

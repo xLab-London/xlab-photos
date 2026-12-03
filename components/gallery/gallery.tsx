@@ -1,23 +1,33 @@
-"use client"
+"use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
-import { CheckSquare, ImageOff, Loader2 } from "lucide-react"
-import type { Asset } from "@/lib/types"
-import { useData } from "@/components/data-provider"
-import { AssetCard } from "@/components/gallery/asset-card"
-import { BulkBar } from "@/components/gallery/bulk-bar"
-import { AssetDetailDrawer } from "@/components/gallery/asset-detail-drawer"
-import { Button } from "@/components/ui/button"
-import { formatCount } from "@/lib/format"
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { CheckSquare, ImageOff, Loader2 } from "lucide-react";
+import type { Asset } from "@/lib/types";
+import Link from "next/link";
+import { useAuth } from "@/components/auth/auth-provider";
+import { useT } from "@/components/use-t";
+import { useSearchParams } from "next/navigation";
+import { useData } from "@/components/data-provider";
+import { AssetCard } from "@/components/gallery/asset-card";
+import { BulkBar } from "@/components/gallery/bulk-bar";
+import { AssetDetailDrawer } from "@/components/gallery/asset-detail-drawer";
+import { Button } from "@/components/ui/button";
+import { formatCount } from "@/lib/format";
 
 interface GalleryProps {
-  assets: Asset[]
-  initialAssetId?: string | null
-  emptyState?: ReactNode
-  onLoadMore?: () => void
-  loadingMore?: boolean
-  loading?: boolean
-  totalCount?: number
+  assets: Asset[];
+  initialAssetId?: string | null;
+  emptyState?: ReactNode;
+  onLoadMore?: () => void;
+  loadingMore?: boolean;
+  loading?: boolean;
+  totalCount?: number;
 }
 
 export function Gallery({
@@ -29,47 +39,58 @@ export function Gallery({
   loading,
   totalCount,
 }: GalleryProps) {
-  const { getEvent } = useData()
-  const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [openAsset, setOpenAsset] = useState<string | null>(initialAssetId ?? null)
-  const lastIndexRef = useRef<number | null>(null)
+  const t = useT(),
+    { isAdmin } = useAuth(),
+    search = useSearchParams();
+  const hasFilters = [...search.keys()].some((k) => k !== "asset");
+  const { getEvent } = useData();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [openAsset, setOpenAsset] = useState<string | null>(
+    initialAssetId ?? null,
+  );
+  const lastIndexRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (initialAssetId) setOpenAsset(initialAssetId)
-  }, [initialAssetId])
+    setOpenAsset(initialAssetId ?? null);
+  }, [initialAssetId]);
 
   const toggleSelect = useCallback(
     (id: string, shiftKey: boolean) => {
       setSelected((prev) => {
-        const next = new Set(prev)
-        const index = assets.findIndex((a) => a.id === id)
+        const next = new Set(prev);
+        const index = assets.findIndex((a) => a.id === id);
         if (shiftKey && lastIndexRef.current !== null) {
-          const [from, to] = [lastIndexRef.current, index].sort((a, b) => a - b)
-          for (let i = from; i <= to; i++) next.add(assets[i].id)
+          const [from, to] = [lastIndexRef.current, index].sort(
+            (a, b) => a - b,
+          );
+          for (let i = from; i <= to; i++) next.add(assets[i].id);
         } else if (next.has(id)) {
-          next.delete(id)
+          next.delete(id);
         } else {
-          next.add(id)
+          next.add(id);
         }
-        lastIndexRef.current = index
-        return next
-      })
+        lastIndexRef.current = index;
+        return next;
+      });
     },
     [assets],
-  )
+  );
 
-  const clear = useCallback(() => setSelected(new Set()), [])
-  const selectAllShown = useCallback(() => setSelected(new Set(assets.map((a) => a.id))), [assets])
+  const clear = useCallback(() => setSelected(new Set()), []);
+  const selectAllShown = useCallback(
+    () => setSelected(new Set(assets.map((a) => a.id))),
+    [assets],
+  );
 
-  const countLabel = totalCount ?? assets.length
+  const countLabel = totalCount ?? assets.length;
 
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 px-6 py-24 text-center">
         <Loader2 className="size-6 animate-spin text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+        <p className="text-sm text-muted-foreground">{t("Yükleniyor…")}</p>
       </div>
-    )
+    );
   }
 
   if (assets.length === 0) {
@@ -80,25 +101,49 @@ export function Gallery({
         </div>
         {emptyState ?? (
           <>
-            <p className="text-sm font-medium">Görsel bulunamadı</p>
-            <p className="max-w-sm text-sm text-muted-foreground">
-              Seçili filtrelerle eşleşen görsel yok. Filtreleri temizleyerek tüm arşivi görüntüleyin.
+            <p className="text-sm font-medium">
+              {t(
+                hasFilters
+                  ? "No matching files"
+                  : isAdmin
+                    ? "No files yet"
+                    : "No access",
+              )}
             </p>
+            <p className="max-w-sm text-sm text-muted-foreground">
+              {t(
+                hasFilters
+                  ? "Try another search or clear the filters."
+                  : isAdmin
+                    ? "Upload your first photos or videos to get started."
+                    : "Ask a workspace administrator for album access.",
+              )}
+            </p>
+            {isAdmin && !hasFilters && (
+              <Button nativeButton={false} render={<Link href="/upload" />}>
+                {t("Upload")}
+              </Button>
+            )}
           </>
         )}
+        <AssetDetailDrawer
+          assetId={openAsset}
+          onOpenChange={(o) => !o && setOpenAsset(null)}
+        />
       </div>
-    )
+    );
   }
 
   return (
     <div className="flex flex-col gap-4 p-6 pb-24">
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground tabular-nums">
-          {formatCount(countLabel)} öğe
-          {selected.size > 0 && ` · ${formatCount(selected.size)} seçili`}
+          {formatCount(countLabel)} {t("öğe")}
+          {selected.size > 0 &&
+            ` · ${formatCount(selected.size)} ${t("selected")}`}
         </p>
         <Button variant="ghost" size="sm" onClick={selectAllShown}>
-          <CheckSquare className="size-4" /> Görünenleri seç
+          <CheckSquare className="size-4" /> {t("Görünenleri seç")}
         </Button>
       </div>
 
@@ -120,17 +165,20 @@ export function Gallery({
           <Button variant="outline" onClick={onLoadMore} disabled={loadingMore}>
             {loadingMore ? (
               <>
-                <Loader2 className="size-4 animate-spin" /> Yükleniyor…
+                <Loader2 className="size-4 animate-spin" /> {t("Yükleniyor…")}
               </>
             ) : (
-              "Daha fazla yükle"
+              t("Load more")
             )}
           </Button>
         </div>
       )}
 
       <BulkBar selectedIds={[...selected]} onClear={clear} />
-      <AssetDetailDrawer assetId={openAsset} onOpenChange={(o) => !o && setOpenAsset(null)} />
+      <AssetDetailDrawer
+        assetId={openAsset}
+        onOpenChange={(o) => !o && setOpenAsset(null)}
+      />
     </div>
-  )
+  );
 }

@@ -1,17 +1,16 @@
-"use client"
+"use client";
 
 import {
   createContext,
   useCallback,
   useContext,
   useMemo,
-  useOptimistic,
+  useRef,
   useState,
-  useTransition,
   type ReactNode,
-} from "react"
-import { useRouter } from "next/navigation"
-import { toast } from "sonner"
+} from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import type {
   ActivityLog,
   Asset,
@@ -20,10 +19,13 @@ import type {
   NamingRules,
   ProcessingJob,
   ReviewItem,
-} from "@/lib/types"
-import { DEFAULT_NAMING_RULES } from "@/lib/naming"
-import type { CatalogData } from "@/lib/catalog-types"
+} from "@/lib/types";
+import { LocaleProvider } from "@/components/locale-provider";
+import { translate } from "@/lib/i18n";
+import { executeAction } from "@/lib/action-result";
+import type { CatalogData } from "@/lib/catalog-types";
 import {
+  getCatalogAction,
   addTagAction,
   addToCollectionAction,
   bulkRenameAction,
@@ -40,402 +42,284 @@ import {
   toggleFavouriteAction,
   updateEventAction,
   getNextSequenceAction,
-} from "@/lib/actions/data"
+} from "@/lib/actions/data";
 
 export interface UploadFileMeta {
-  name: string
-  size: number
-  type: string
-  previewUrl?: string
+  name: string;
+  size: number;
+  type: string;
+  previewUrl?: string;
 }
 
 interface NewEventInput {
-  company: string
-  event_name: string
-  start_date: string | null
-  end_date: string | null
-  instructor: string | null
-  details: string | null
-  tags: string[]
+  field_values?: Record<string, unknown>;
+  company: string;
+  event_name: string;
+  start_date: string | null;
+  end_date: string | null;
+  instructor: string | null;
+  details: string | null;
+  tags: string[];
 }
 
 interface DataContextValue {
-  events: EventRecord[]
-  assets: Asset[]
-  collections: Collection[]
-  jobs: ProcessingJob[]
-  reviews: ReviewItem[]
-  activity: ActivityLog[]
-  tags: string[]
-  namingRules: NamingRules
-  isPending: boolean
+  preferences: CatalogData["preferences"];
+  fieldDefinitions: CatalogData["fieldDefinitions"];
+  events: EventRecord[];
+  assets: Asset[];
+  collections: Collection[];
+  jobs: ProcessingJob[];
+  reviewCount: number;
+  reviews: ReviewItem[];
+  activity: ActivityLog[];
+  tags: string[];
+  namingRules: NamingRules;
+  revision: number;
+  isPending: boolean;
   // selectors
-  getEvent: (id: string | null) => EventRecord | undefined
-  getAsset: (id: string) => Asset | undefined
-  getCollection: (id: string) => Collection | undefined
-  effectiveTags: (asset: Asset) => { inherited: string[]; direct: string[] }
+  getEvent: (id: string | null) => EventRecord | undefined;
+  getAsset: (id: string) => Asset | undefined;
+  getCollection: (id: string) => Collection | undefined;
+  effectiveTags: (asset: Asset) => { inherited: string[]; direct: string[] };
   // local asset cache helpers for pages that load paginated results
-  mergeAssets: (assets: Asset[]) => void
-  replaceAssets: (assets: Asset[]) => void
+  mergeAssets: (assets: Asset[]) => void;
+  replaceAssets: (assets: Asset[]) => void;
   // mutations
-  setNamingRules: (rules: NamingRules) => Promise<void>
-  toggleFavourite: (id: string) => Promise<void>
-  setFavourite: (ids: string[], value: boolean) => Promise<void>
-  addTag: (ids: string[], tag: string) => Promise<void>
-  removeTag: (ids: string[], tag: string) => Promise<void>
-  addToCollection: (ids: string[], collectionId: string) => Promise<void>
-  removeFromCollection: (ids: string[], collectionId: string) => Promise<void>
-  moveAssets: (ids: string[], targetEventId: string) => Promise<void>
-  renameAsset: (id: string, name: string) => Promise<void>
-  bulkRename: (ids: string[]) => Promise<number>
-  createEvent: (input: NewEventInput) => Promise<EventRecord>
-  updateEvent: (id: string, patch: Partial<EventRecord>) => Promise<void>
-  nextSequence: (eventId: string) => Promise<number>
-  createCollection: (name: string, description: string | null) => Promise<Collection>
-  renameCollection: (id: string, name: string, description: string | null) => Promise<void>
-  resolveReview: (id: string) => Promise<void>
-  refreshCatalog: (catalog: CatalogData) => void
+  setNamingRules: (rules: NamingRules) => Promise<void>;
+  toggleFavourite: (id: string) => Promise<void>;
+  setFavourite: (ids: string[], value: boolean) => Promise<void>;
+  addTag: (ids: string[], tag: string) => Promise<void>;
+  removeTag: (ids: string[], tag: string) => Promise<void>;
+  addToCollection: (ids: string[], collectionId: string) => Promise<void>;
+  removeFromCollection: (ids: string[], collectionId: string) => Promise<void>;
+  moveAssets: (ids: string[], targetEventId: string) => Promise<void>;
+  renameAsset: (id: string, name: string) => Promise<void>;
+  bulkRename: (ids: string[]) => Promise<number>;
+  createEvent: (input: NewEventInput) => Promise<EventRecord>;
+  updateEvent: (id: string, patch: Partial<EventRecord>) => Promise<void>;
+  nextSequence: (eventId: string) => Promise<number>;
+  createCollection: (
+    name: string,
+    description: string | null,
+  ) => Promise<Collection>;
+  renameCollection: (
+    id: string,
+    name: string,
+    description: string | null,
+  ) => Promise<void>;
+  resolveReview: (id: string) => Promise<void>;
+  reload: () => Promise<void>;
+  refreshCatalog: (catalog: CatalogData) => void;
 }
 
-const DataContext = createContext<DataContextValue | null>(null)
+const DataContext = createContext<DataContextValue | null>(null);
 
 function sortTags(tags: string[]) {
-  return Array.from(new Set(tags.filter(Boolean))).sort()
+  return Array.from(new Set(tags.filter(Boolean))).sort();
 }
 
 export function DataProvider({
   children,
   initialCatalog,
 }: {
-  children: ReactNode
-  initialCatalog: CatalogData
+  children: ReactNode;
+  initialCatalog: CatalogData;
 }) {
-  const router = useRouter()
-  const [isPending, startTransition] = useTransition()
-  const [events, setEvents] = useState(initialCatalog.events)
-  const [assets, setAssets] = useState<Asset[]>([])
-  const [collections, setCollections] = useState(initialCatalog.collections)
-  const [jobs, setJobs] = useState(initialCatalog.jobs)
-  const [reviews, setReviews] = useState(initialCatalog.reviews)
-  const [activity, setActivity] = useState(initialCatalog.activity)
-  const [tags, setTags] = useState(initialCatalog.tags)
-  const [namingRules, setNamingRulesState] = useState(initialCatalog.namingRules ?? DEFAULT_NAMING_RULES)
-
-  const [optimisticAssets, applyOptimisticAssets] = useOptimistic(
-    assets,
-    (current: Asset[], update: (prev: Asset[]) => Asset[]) => update(current),
-  )
-
-  const refreshCatalog = useCallback((catalog: CatalogData) => {
-    setEvents(catalog.events)
-    setCollections(catalog.collections)
-    setTags(catalog.tags)
-    setReviews(catalog.reviews)
-    setJobs(catalog.jobs)
-    setActivity(catalog.activity)
-    setNamingRulesState(catalog.namingRules)
-  }, [])
-
-  const mergeAssets = useCallback((incoming: Asset[]) => {
-    setAssets((prev) => {
-      const map = new Map(prev.map((a) => [a.id, a]))
-      for (const a of incoming) map.set(a.id, a)
-      return Array.from(map.values())
-    })
-  }, [])
-
-  const replaceAssets = useCallback((incoming: Asset[]) => {
-    setAssets(incoming)
-  }, [])
-
-  const eventById = useMemo(() => new Map(events.map((e) => [e.id, e])), [events])
-  const getEvent = useCallback((id: string | null) => id ? eventById.get(id) : undefined, [eventById])
+  const router = useRouter();
+  const [catalog, setCatalog] = useState(initialCatalog);
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [pending, setPending] = useState(0);
+  const [revision, setRevision] = useState(0);
+  const refreshId = useRef(0);
+  const refreshCatalog = useCallback(
+    (next: CatalogData) => setCatalog(next),
+    [],
+  );
+  const mergeAssets = useCallback(
+    (incoming: Asset[]) =>
+      setAssets((prev) => {
+        const map = new Map(prev.map((a) => [a.id, a]));
+        for (const asset of incoming) map.set(asset.id, asset);
+        return [...map.values()];
+      }),
+    [],
+  );
+  const replaceAssets = useCallback(
+    (incoming: Asset[]) => setAssets(incoming),
+    [],
+  );
+  const sync = useCallback(async () => {
+    const id = ++refreshId.current;
+    try {
+      const next = await getCatalogAction();
+      if (id === refreshId.current) setCatalog(next);
+    } catch {
+      toast.warning(
+        translate(
+          catalog.preferences.locale,
+          "Changes saved. Refresh to reload the latest information.",
+        ),
+      );
+    }
+    setRevision((value) => value + 1);
+    router.refresh();
+  }, [router, catalog.preferences.locale]);
+  const run = useCallback(
+    async <T,>(fn: () => Promise<T>, apply?: (data: T) => void): Promise<T> => {
+      setPending((n) => n + 1);
+      try {
+        const result = await executeAction(fn);
+        if (!result.ok) {
+          toast.error(result.error);
+          throw new Error(result.error);
+        }
+        apply?.(result.data);
+        await sync();
+        return result.data;
+      } finally {
+        setPending((n) => n - 1);
+      }
+    },
+    [sync],
+  );
+  const patch = useCallback(
+    (ids: string[], change: (asset: Asset) => Asset) => {
+      const selected = new Set(ids);
+      setAssets((prev) =>
+        prev.map((a) => (selected.has(a.id) ? change(a) : a)),
+      );
+    },
+    [],
+  );
+  const eventById = useMemo(
+    () => new Map(catalog.events.map((e) => [e.id, e])),
+    [catalog.events],
+  );
+  const getEvent = useCallback(
+    (id: string | null) => (id ? eventById.get(id) : undefined),
+    [eventById],
+  );
   const getAsset = useCallback(
-    (id: string) => optimisticAssets.find((a) => a.id === id) ?? assets.find((a) => a.id === id),
-    [optimisticAssets, assets],
-  )
-  const getCollection = useCallback((id: string) => collections.find((c) => c.id === id), [collections])
-
+    (id: string) => assets.find((a) => a.id === id),
+    [assets],
+  );
+  const getCollection = useCallback(
+    (id: string) => catalog.collections.find((c) => c.id === id),
+    [catalog.collections],
+  );
   const effectiveTags = useCallback(
     (asset: Asset) => {
-      const ev = asset.event_id ? eventById.get(asset.event_id) : undefined
-      const inherited = ev ? [...ev.tags, ev.company] : []
-      return { inherited, direct: asset.tags }
+      const event =
+        catalog.preferences.eventsEnabled && asset.event_id
+          ? eventById.get(asset.event_id)
+          : undefined;
+      return {
+        inherited: event ? [...event.tags, event.company].filter(Boolean) : [],
+        direct: asset.tags,
+      };
     },
-    [eventById],
-  )
-
-  const run = useCallback(
-    async <T,>(fn: () => Promise<T>, opts?: { silent?: boolean; errorMessage?: string }): Promise<T | undefined> => {
-      try {
-        const result = await fn()
-        startTransition(() => router.refresh())
-        return result
-      } catch (err) {
-        const message = err instanceof Error ? err.message : opts?.errorMessage ?? "İşlem başarısız"
-        if (!opts?.silent) toast.error(message)
-        console.error(err)
-        return undefined
-      }
-    },
-    [router],
-  )
-
-  const setNamingRules = useCallback(
-    async (rules: NamingRules) => {
-      const prev = namingRules
-      setNamingRulesState(rules)
-      const saved = await run(() => setNamingRulesAction(rules), { errorMessage: "Adlandırma kuralları kaydedilemedi" })
-      if (!saved) setNamingRulesState(prev)
-    },
-    [namingRules, run],
-  )
-
-  const toggleFavourite = useCallback(
-    async (id: string) => {
-      const prev = assets
-      applyOptimisticAssets((list) =>
-        list.map((a) => (a.id === id ? { ...a, is_favourite: !a.is_favourite } : a)),
-      )
-      setAssets((list) => list.map((a) => (a.id === id ? { ...a, is_favourite: !a.is_favourite } : a)))
-      const updated = await run(() => toggleFavouriteAction(id))
-      if (!updated) {
-        setAssets(prev)
-      } else {
-        setAssets((list) => list.map((a) => (a.id === updated.id ? updated : a)))
-      }
-    },
-    [assets, applyOptimisticAssets, run],
-  )
-
-  const setFavourite = useCallback(
-    async (ids: string[], value: boolean) => {
-      const set = new Set(ids)
-      const prev = assets
-      setAssets((list) => list.map((a) => (set.has(a.id) ? { ...a, is_favourite: value } : a)))
-      const ok = await run(() => setFavouriteAction(ids, value))
-      if (ok === undefined) setAssets(prev)
-    },
-    [assets, run],
-  )
-
-  const addTag = useCallback(
-    async (ids: string[], tag: string) => {
-      const set = new Set(ids)
-      const prev = assets
-      const prevTags = tags
-      setAssets((list) =>
-        list.map((a) => (set.has(a.id) && !a.tags.includes(tag) ? { ...a, tags: [...a.tags, tag] } : a)),
-      )
-      setTags((t) => sortTags([...t, tag]))
-      const ok = await run(() => addTagAction(ids, tag))
-      if (ok === undefined) {
-        setAssets(prev)
-        setTags(prevTags)
-      }
-    },
-    [assets, tags, run],
-  )
-
-  const removeTag = useCallback(
-    async (ids: string[], tag: string) => {
-      const set = new Set(ids)
-      const prev = assets
-      setAssets((list) =>
-        list.map((a) => (set.has(a.id) ? { ...a, tags: a.tags.filter((t) => t !== tag) } : a)),
-      )
-      const ok = await run(() => removeTagAction(ids, tag))
-      if (ok === undefined) setAssets(prev)
-    },
-    [assets, run],
-  )
-
-  const addToCollection = useCallback(
-    async (ids: string[], collectionId: string) => {
-      const set = new Set(ids)
-      const prevAssets = assets
-      const prevCols = collections
-      setAssets((list) =>
-        list.map((a) =>
-          set.has(a.id) && !a.collection_ids.includes(collectionId)
-            ? { ...a, collection_ids: [...a.collection_ids, collectionId] }
-            : a,
-        ),
-      )
-      setCollections((list) =>
-        list.map((c) =>
-          c.id === collectionId
-            ? {
-                ...c,
-                asset_ids: Array.from(new Set([...c.asset_ids, ...ids])),
-                cover_asset_id: c.cover_asset_id ?? ids[0] ?? null,
-              }
-            : c,
-        ),
-      )
-      const col = await run(() => addToCollectionAction(ids, collectionId))
-      if (!col) {
-        setAssets(prevAssets)
-        setCollections(prevCols)
-      } else {
-        setCollections((list) => list.map((c) => (c.id === col.id ? col : c)))
-      }
-    },
-    [assets, collections, run],
-  )
-
-  const removeFromCollection = useCallback(
-    async (ids: string[], collectionId: string) => {
-      const set = new Set(ids)
-      const prevAssets = assets
-      const prevCols = collections
-      setAssets((list) =>
-        list.map((a) =>
-          set.has(a.id)
-            ? { ...a, collection_ids: a.collection_ids.filter((c) => c !== collectionId) }
-            : a,
-        ),
-      )
-      setCollections((list) =>
-        list.map((c) =>
-          c.id === collectionId
-            ? { ...c, asset_ids: c.asset_ids.filter((id) => !set.has(id)) }
-            : c,
-        ),
-      )
-      const ok = await run(() => removeFromCollectionAction(ids, collectionId))
-      if (ok === undefined) {
-        setAssets(prevAssets)
-        setCollections(prevCols)
-      }
-    },
-    [assets, collections, run],
-  )
-
-  const moveAssets = useCallback(
-    async (ids: string[], targetEventId: string) => {
-      const updated = await run(() => moveAssetsAction(ids, targetEventId), {
-        errorMessage: "Taşıma başarısız",
-      })
-      if (updated) mergeAssets(updated)
-    },
-    [run, mergeAssets],
-  )
-
-  const renameAsset = useCallback(
-    async (id: string, name: string) => {
-      const prev = assets
-      setAssets((list) => list.map((a) => (a.id === id ? { ...a, display_filename: name } : a)))
-      const updated = await run(() => renameAssetAction(id, name))
-      if (!updated) setAssets(prev)
-      else setAssets((list) => list.map((a) => (a.id === updated.id ? updated : a)))
-    },
-    [assets, run],
-  )
-
-  const bulkRename = useCallback(
-    async (ids: string[]) => {
-      const renamed = await run(() => bulkRenameAction(ids))
-      return renamed ?? 0
-    },
-    [run],
-  )
-
-  const createEvent = useCallback(
-    async (input: NewEventInput) => {
-      const event = await run(() => createEventAction(input), { errorMessage: "Etkinlik oluşturulamadı" })
-      if (!event) throw new Error("Etkinlik oluşturulamadı")
-      setEvents((prev) => [event, ...prev])
-      setTags((t) => sortTags([...t, ...input.tags, input.company]))
-      return event
-    },
-    [run],
-  )
-
-  const updateEvent = useCallback(
-    async (id: string, patch: Partial<EventRecord>) => {
-      const updated = await run(() => updateEventAction(id, patch), {
-        errorMessage: "Etkinlik güncellenemedi",
-      })
-      if (updated) setEvents((prev) => prev.map((e) => (e.id === id ? updated : e)))
-    },
-    [run],
-  )
-
-  const nextSequence = useCallback(async (eventId: string) => {
-    return (await getNextSequenceAction(eventId)) ?? 1
-  }, [])
-
-  const createCollection = useCallback(
-    async (name: string, description: string | null) => {
-      const col = await run(() => createCollectionAction(name, description), {
-        errorMessage: "Koleksiyon oluşturulamadı",
-      })
-      if (!col) throw new Error("Koleksiyon oluşturulamadı")
-      setCollections((prev) => [col, ...prev])
-      return col
-    },
-    [run],
-  )
-
-  const renameCollection = useCallback(
-    async (id: string, name: string, description: string | null) => {
-      const col = await run(() => renameCollectionAction(id, name, description))
-      if (col) setCollections((prev) => prev.map((c) => (c.id === id ? col : c)))
-    },
-    [run],
-  )
-
-  const resolveReview = useCallback(
-    async (id: string) => {
-      const prev = reviews
-      setReviews((list) => list.map((r) => (r.id === id ? { ...r, resolved: true } : r)))
-      const ok = await run(() => resolveReviewAction(id))
-      if (ok === undefined) setReviews(prev)
-    },
-    [reviews, run],
-  )
-
+    [eventById, catalog.preferences.eventsEnabled],
+  );
   const value: DataContextValue = {
-    events,
-    assets: optimisticAssets,
-    collections,
-    jobs,
-    reviews,
-    activity,
-    tags,
-    namingRules,
-    isPending,
+    ...catalog,
+    assets,
+    revision,
+    isPending: pending > 0,
     getEvent,
     getAsset,
     getCollection,
     effectiveTags,
     mergeAssets,
     replaceAssets,
-    setNamingRules,
-    toggleFavourite,
-    setFavourite,
-    addTag,
-    removeTag,
-    addToCollection,
-    removeFromCollection,
-    moveAssets,
-    renameAsset,
-    bulkRename,
-    createEvent,
-    updateEvent,
-    nextSequence,
-    createCollection,
-    renameCollection,
-    resolveReview,
     refreshCatalog,
-  }
-
-  return <DataContext.Provider value={value}>{children}</DataContext.Provider>
+    reload: sync,
+    setNamingRules: async (rules) => {
+      await run(() => setNamingRulesAction(rules));
+    },
+    toggleFavourite: async (id) => {
+      await run(
+        () => toggleFavouriteAction(id),
+        (a) => {
+          if (a) mergeAssets([a]);
+        },
+      );
+    },
+    setFavourite: async (ids, v) => {
+      await run(
+        () => setFavouriteAction(ids, v),
+        () => patch(ids, (a) => ({ ...a, is_favourite: v })),
+      );
+    },
+    addTag: async (ids, tag) => {
+      await run(
+        () => addTagAction(ids, tag),
+        () => patch(ids, (a) => ({ ...a, tags: sortTags([...a.tags, tag]) })),
+      );
+    },
+    removeTag: async (ids, tag) => {
+      await run(
+        () => removeTagAction(ids, tag),
+        () =>
+          patch(ids, (a) => ({ ...a, tags: a.tags.filter((t) => t !== tag) })),
+      );
+    },
+    addToCollection: async (ids, id) => {
+      await run(
+        () => addToCollectionAction(ids, id),
+        () =>
+          patch(ids, (a) => ({
+            ...a,
+            collection_ids: [...new Set([...a.collection_ids, id])],
+          })),
+      );
+    },
+    removeFromCollection: async (ids, id) => {
+      await run(
+        () => removeFromCollectionAction(ids, id),
+        () =>
+          patch(ids, (a) => ({
+            ...a,
+            collection_ids: a.collection_ids.filter((c) => c !== id),
+          })),
+      );
+    },
+    moveAssets: async (ids, id) => {
+      await run(() => moveAssetsAction(ids, id), mergeAssets);
+    },
+    renameAsset: async (id, name) => {
+      await run(
+        () => renameAssetAction(id, name),
+        (a) => {
+          if (a) mergeAssets([a]);
+        },
+      );
+    },
+    bulkRename: (ids) => run(() => bulkRenameAction(ids)),
+    createEvent: (input) => run(() => createEventAction(input)),
+    updateEvent: async (id, input) => {
+      await run(() => updateEventAction(id, input));
+    },
+    nextSequence: getNextSequenceAction,
+    createCollection: (name, description) =>
+      run(() => createCollectionAction(name, description)),
+    renameCollection: async (id, name, description) => {
+      await run(() => renameCollectionAction(id, name, description));
+    },
+    resolveReview: async (id) => {
+      await run(() => resolveReviewAction(id));
+    },
+  };
+  return (
+    <DataContext.Provider value={value}>
+      <LocaleProvider locale={catalog.preferences.locale}>
+        {children}
+      </LocaleProvider>
+    </DataContext.Provider>
+  );
 }
 
 export function useData() {
-  const ctx = useContext(DataContext)
-  if (!ctx) throw new Error("useData must be used within DataProvider")
-  return ctx
+  const ctx = useContext(DataContext);
+  if (!ctx) throw new Error("useData must be used within DataProvider");
+  return ctx;
 }
