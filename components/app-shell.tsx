@@ -198,6 +198,7 @@ export function AppShell({
   workspaceSelector?: ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const t = useT();
 
   return (
     <div className="flex min-h-screen w-full bg-background">
@@ -216,10 +217,10 @@ export function AppShell({
               }
             >
               <Menu className="size-4" />
-              <span className="sr-only">Menüyü aç</span>
+              <span className="sr-only">{t("Open menu")}</span>
             </SheetTrigger>
             <SheetContent side="left" className="w-64 p-0">
-              <SheetTitle className="sr-only">Navigasyon</SheetTitle>
+              <SheetTitle className="sr-only">{t("Navigation")}</SheetTitle>
               <Brand />
               {workspaceSelector}
               <NavLinks onNavigate={() => setMobileOpen(false)} />

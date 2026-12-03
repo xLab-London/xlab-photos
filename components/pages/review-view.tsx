@@ -6,6 +6,7 @@ import { useT } from "@/components/use-t";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { listReviewsPageAction } from "@/lib/actions/data";
+import type { ReviewReason } from "@/lib/types";
 import type { ReviewCategory } from "@/lib/repositories/reviews";
 import { REVIEW_REASON_LABEL } from "@/lib/labels";
 export function ReviewView() {
@@ -13,6 +14,7 @@ export function ReviewView() {
     t = useT();
   const [page, setPage] = useState(1),
     [category, setCategory] = useState<ReviewCategory>("all"),
+    [reason, setReason] = useState<ReviewReason | "all">("all"),
     [result, setResult] = useState<Awaited<
       ReturnType<typeof listReviewsPageAction>
     > | null>(null),
@@ -21,7 +23,7 @@ export function ReviewView() {
     let active = true;
     setResult(null);
     setError("");
-    void listReviewsPageAction(page, category)
+    void listReviewsPageAction(page, category, reason)
       .then((r) => {
         if (active) {
           if (page > 1 && r.items.length === 0) {
@@ -37,7 +39,7 @@ export function ReviewView() {
     return () => {
       active = false;
     };
-  }, [page, category, revision]);
+  }, [page, category, reason, revision]);
   return (
     <div>
       <PageHeader title={t("Review")} />
@@ -66,6 +68,29 @@ export function ReviewView() {
             ),
           )}
         </select>
+        <label className="ml-3 inline-flex items-center gap-2 text-sm">
+          {t("Reason")}
+          <select
+            aria-label={t("Reason")}
+            value={reason}
+            className="rounded border bg-background p-2"
+            onChange={(e) => {
+              setReason(e.target.value as ReviewReason | "all");
+              setPage(1);
+            }}
+          >
+            <option value="all">{t("All reasons")}</option>
+            {(
+              Object.entries(REVIEW_REASON_LABEL) as Array<
+                [ReviewReason, string]
+              >
+            ).map(([key, label]) => (
+              <option key={key} value={key}>
+                {t(label)}
+              </option>
+            ))}
+          </select>
+        </label>
         {error ? (
           <p role="alert">{error}</p>
         ) : !result ? (

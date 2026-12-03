@@ -115,16 +115,21 @@ export type ReviewCategory = "all" | "technical" | "metadata" | "history";
 export async function listReviewsPage(
   page = 1,
   category: ReviewCategory = "all",
+  reason: ReviewReason | "all" = "all",
 ) {
   const db = await createDataClient();
   const p = Math.max(1, Math.trunc(page) || 1),
     pageSize = 50;
-  const where =
-    "WHERE NOT r.resolved" +
-    (category !== "all"
-      ? " AND private.review_category(r.reason::text,r.entity_type::text,r.entity_id)=$1"
-      : "");
-  const params: unknown[] = category !== "all" ? [category] : [];
+  const params: unknown[] = [];
+  let where = "WHERE NOT r.resolved";
+  if (category !== "all") {
+    params.push(category);
+    where += ` AND private.review_category(r.reason::text,r.entity_type::text,r.entity_id)=$${params.length}`;
+  }
+  if (reason !== "all") {
+    params.push(reason);
+    where += ` AND r.reason::text=$${params.length}`;
+  }
   const count = await scopedQuery(
     db.context,
     `SELECT count(*)::int AS total FROM review_items r ${where}`,
