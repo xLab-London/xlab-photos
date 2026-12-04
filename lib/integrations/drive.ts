@@ -43,18 +43,35 @@ export async function getDriveToken() {
   const db = await createDataClient();
   assertDriveEnabled(db.context.workspaceId);
   const r = await withTenant(db.context, (c) =>
-    c.query("SELECT encrypted_tokens FROM drive_connections WHERE user_id=$1", [
+    c.query("SELECT id,encrypted_tokens FROM drive_connections WHERE user_id=$1", [
       db.context.userId,
     ]),
   );
   if (!r.rows[0]) throw new Error("Connect your Drive account first");
   const oauth = driveOAuth(),
     credentials = decryptIntegration<Credentials>(r.rows[0].encrypted_tokens);
-  oauth.setCredentials(credentials);
+  oauth.setCredentials({ ...credentials });
   const token = await oauth.getAccessToken();
   if (!token.token) throw new Error("Reconnect Drive");
-  if (oauth.credentials.access_token !== credentials.access_token)
-    await storeDriveTokens(oauth.credentials);
+  if (
+    oauth.credentials.access_token !== credentials.access_token ||
+    oauth.credentials.expiry_date !== credentials.expiry_date
+  ) {
+    // A refresh is not a new authorization. Never recreate a disconnected row
+    // or overwrite a newer connection while the provider request was in flight.
+    const refreshed = {
+      ...credentials,
+      ...oauth.credentials,
+      refresh_token: oauth.credentials.refresh_token ?? credentials.refresh_token,
+    };
+    const saved = await withTenant(db.context, (c) =>
+      c.query(
+        "UPDATE drive_connections SET encrypted_tokens=$1,updated_at=now() WHERE id=$2 AND encrypted_tokens=$3 RETURNING id",
+        [encryptIntegration(refreshed), r.rows[0].id, r.rows[0].encrypted_tokens],
+      ),
+    );
+    if (!saved.rowCount) throw new Error("Drive connection changed. Please retry.");
+  }
   return token.token;
 }
 export async function disconnectDrive() {

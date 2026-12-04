@@ -25,6 +25,11 @@ activation. Use synthetic photo/video fixtures and preserve the existing archive
 
 OAuth state/PKCE binds the connection to the signed-in user and workspace. Access/refresh credentials are encrypted and never added to public configuration, logs or the catalog. The picker receives only the short-lived access token it needs. Removing the workspace connection deletes stored credentials; existing imported originals remain usable. Removing access for the app in Google account settings is a separate provider action.
 
+An automatic token refresh can update only the same, unchanged connection; it
+cannot recreate a disconnected connection or replace a newer authorization.
+Disconnect prevents new import requests. A copy that already obtained its
+credentials may finish; queued work without credentials fails until reconnect.
+
 Imports validate names, types and actual sizes through the normal upload path. Source ID/version and a stable upload identity make retry safe; Cloud reserves pending bytes too. Work is durably dispatched through the existing media outbox. A source that changes during import must be selected again. A failed import remains visible and can be retried after reconnecting or fixing its cause.
 
 Official references: [scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth), [Picker](https://developers.google.com/workspace/drive/picker/guides/web-picker-sample), [server OAuth](https://developers.google.com/identity/protocols/oauth2/web-server).
