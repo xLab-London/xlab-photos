@@ -8,9 +8,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Images } from "lucide-react";
 import { safeNextPath } from "@/lib/security/redirect";
+import { useLocale } from "@/components/locale-provider";
+import { localizedPath } from "@/lib/locale";
+import { LanguageSelector } from "@/components/language-selector";
 
 export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
   const t = useT();
+  const locale = useLocale();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -27,12 +31,12 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
         password,
       });
       if (signInError) {
-        setError(signInError.message ?? "Giriş yapılamadı");
+        setError(t("Sign-in failed. Check your email and password."));
         return;
       }
       window.location.href = safeNextPath(nextPath);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign-in failed");
+    } catch {
+      setError(t("The request could not be completed. Try again later."));
     } finally {
       setLoading(false);
     }
@@ -41,6 +45,7 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm space-y-8">
+        <LanguageSelector />
         <div className="flex flex-col items-center gap-3 text-center">
           <span className="flex size-12 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <Images className="size-6" />
@@ -88,7 +93,7 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
         </form>
 
         <p className="text-center text-xs text-muted-foreground">
-          <a href="/reset-password" className="underline">
+          <a href={localizedPath("/reset-password", locale)} className="underline">
             {t("Forgot your password?")}
           </a>
         </p>

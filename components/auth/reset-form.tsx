@@ -2,9 +2,14 @@
 import { useT } from "@/components/use-t";
 import { useState } from "react";
 import { createAuthClient } from "better-auth/react";
+import { useLocale } from "@/components/locale-provider";
+import { localizedPath } from "@/lib/locale";
+import { LanguageSelector } from "@/components/language-selector";
 const auth = createAuthClient();
-export function ResetForm({ token }: { token?: string }) {
+export function ResetForm({ token, invalidLink = false }: { token?: string; invalidLink?: boolean }) {
   const t = useT();
+  const locale = useLocale();
+  const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   return (
@@ -22,14 +27,15 @@ export function ResetForm({ token }: { token?: string }) {
               })
             : await auth.requestPasswordReset({
                 email: String(f.get("email")),
-                redirectTo: "/reset-password",
+                redirectTo: localizedPath("/reset-password", locale),
               });
           setMessage(
-            result.error?.message ??
+            result.error ? t(token ? "This password link is invalid or expired. Request a new link." : "The request could not be completed. Try again later.") :
               (token
                 ? t("Password saved. You can sign in.")
                 : t("If your account exists, a password link will be sent.")),
           );
+          if (token && !result.error) setSaved(true);
         } catch {
           setMessage(t("The request could not be completed. Try again later."));
         } finally {
@@ -38,6 +44,9 @@ export function ResetForm({ token }: { token?: string }) {
       }}
     >
       <h1 className="text-xl font-semibold">xLab Photos</h1>
+      <LanguageSelector />
+      {invalidLink && <p role="alert">{t("This password link is invalid or expired. Request a new link.")}</p>}
+      {!saved && <>
       <label>
         {t(token ? "New password" : "Email")}
         <input
@@ -55,8 +64,9 @@ export function ResetForm({ token }: { token?: string }) {
       >
         {t(token ? "Save password" : "Send password link")}
       </button>
+      </>}
       <p role="status">{message}</p>
-      <a href="/login">{t("Back to sign in")}</a>
+      <a className={saved ? "rounded bg-primary p-2 text-center text-primary-foreground" : "underline"} href={localizedPath("/login", locale)}>{t(saved ? "Continue to sign in" : "Back to sign in")}</a>
     </form>
   );
 }

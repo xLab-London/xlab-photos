@@ -332,8 +332,8 @@ Object.assign(tr, {
   "Update information": "Toplu Metadata Güncelleme",
   "Archive import": "Arşiv Aktarımı",
   "Enhance image": "Çözünürlük Artırma",
-  "Album created": "Koleksiyon Oluşturuldu",
-  "Album updated": "Koleksiyon Güncellendi",
+  "Album created": "Albüm oluşturuldu",
+  "Album updated": "Albüm güncellendi",
   "Event created": "Etkinlik Oluşturuldu",
   "Event updated": "Etkinlik Güncellendi",
   "Favourite changed": "Favori Değişti",
@@ -395,6 +395,27 @@ Object.assign(tr, {
 });
 Object.assign(tr, { "Open menu": "Menüyü aç", Navigation: "Navigasyon" });
 Object.assign(tr, { Reason: "Neden", "All reasons": "Tüm nedenler" });
+Object.assign(tr, {
+  "No albums yet": "Henüz albüm yok",
+  "No albums assigned to you": "Size atanmış albüm yok",
+  "set your password": "parola belirleme",
+  "Choose a password for your xLab Photos account:": "xLab Photos hesabınız için bir parola belirleyin:",
+  "If you did not request this email, you can ignore it.": "Bu e-postayı siz istemediyseniz dikkate almayabilirsiniz.",
+  "workspace invitation": "çalışma alanına davet",
+  "You have been added to a workspace. Sign in with your existing account:": "Bir çalışma alanına eklendiniz. Mevcut hesabınızla giriş yapın:",
+  "Sign-in failed. Check your email and password.": "Giriş yapılamadı. E-posta adresinizi ve parolanızı kontrol edin.",
+  "This password link is invalid or expired. Request a new link.": "Parola bağlantısı geçersiz veya süresi dolmuş. Yeni bir bağlantı isteyin.",
+  "Continue to sign in": "Giriş yaparak devam et",
+  "Invitation link is invalid or expired. Ask an administrator to resend it.": "Davet bağlantısı geçersiz veya süresi dolmuş. Yöneticinizden yeniden göndermesini isteyin.",
+  "Edit album": "Albümü Düzenle",
+  "Create event": "Etkinlik Oluştur",
+  "Example Ltd": "Örnek A.Ş.",
+  "Team day": "Takım Günü",
+  "Alex Morgan": "Ayşe Demir",
+  "Archive configuration required": "Arşiv yapılandırması gerekli",
+  "Set the server environment variables:": "Sunucu ortam değişkenlerini ayarlayın:",
+  "See the setup guide, then try again after configuration.": "Kurulum kılavuzuna bakın. Kurulumu tamamladıktan sonra tekrar deneyin.",
+});
 const english = Object.fromEntries(
   Object.entries(tr).map(([en, turkish]) => [turkish, en]),
 );

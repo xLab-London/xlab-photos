@@ -39,7 +39,7 @@ export function CollectionsView() {
             <FolderOpen className="size-6 text-muted-foreground" />
           </div>
           <p className="text-sm font-medium">
-            {isAdmin ? "Henüz albüm yok" : "Size atanmış albüm yok"}
+            {t(isAdmin ? "No albums yet" : "No albums assigned to you")}
           </p>
           {!isAdmin && (
             <p className="max-w-sm text-xs text-muted-foreground">

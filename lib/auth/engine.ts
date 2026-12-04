@@ -4,6 +4,8 @@ import { compare, hash } from "bcryptjs"
 import pg from "pg"
 import { appUrl } from "@/lib/platform/config"
 import { sendMail } from "@/lib/platform/mail"
+import { passwordEmailLocale } from "@/lib/locale"
+import { passwordMail } from "@/lib/mail-copy"
 
 type AuthEngine = ReturnType<typeof createEngine>
 let engine: AuthEngine | undefined
@@ -22,7 +24,11 @@ function createEngine() {
     emailAndPassword: {
       enabled: true, disableSignUp: true,
       password: { hash: password => hash(password, 12), verify: ({hash: stored, password}) => compare(password, stored) },
-      sendResetPassword: async ({user,url}) => { await sendMail(user.email, "xLab Photos — parola belirleme", `Parolanızı belirlemek için: ${url}`) },
+      sendResetPassword: async ({user,url},request) => {
+        const locale = passwordEmailLocale(url, request?.headers)
+        const message = passwordMail(locale,url)
+        await sendMail(user.email,message.subject,message.text,locale)
+      },
     },
     plugins: [nextCookies()],
   })
