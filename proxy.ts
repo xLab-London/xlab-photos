@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuth } from "@/lib/auth/engine";
 import { isAuthConfigured } from "@/lib/platform/config";
+import { driveBrowserEnabled } from "@/lib/integrations/drive-config";
 function secure(response: NextResponse) {
   const media =
     process.env.STORAGE_PROVIDER === "s3" && process.env.S3_ENDPOINT
       ? new URL(process.env.S3_ENDPOINT).origin
       : "";
-  const drive = process.env.DRIVE_IMPORT_READY === "true";
+  const drive = driveBrowserEnabled();
   const googleScript = drive
     ? " https://apis.google.com https://www.gstatic.com"
     : "";

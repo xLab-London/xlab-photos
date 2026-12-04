@@ -470,7 +470,7 @@ test("optional metadata warnings become history and newly required fields surfac
 
 test("selected Drive import copies verified bytes once and disconnect preserves the archive", async () => {
   const { runWithDatabaseContext } = await import("../../lib/db/pool"),
-    { storeDriveTokens, disconnectDrive, driveOAuth, DRIVE_SCOPE } =
+    { storeDriveTokens, getDriveToken, disconnectDrive, driveOAuth, DRIVE_SCOPE } =
       await import("../../lib/integrations/drive"),
     { processDriveImport } =
       await import("../../lib/integrations/drive-worker"),
@@ -484,6 +484,7 @@ test("selected Drive import copies verified bytes once and disconnect preserves 
   ).rows[0];
   const names = [
     "DRIVE_IMPORT_READY",
+    "DRIVE_IMPORT_PILOT_WORKSPACE_IDS",
     "INTEGRATION_ENCRYPTION_KEY",
     "GOOGLE_DRIVE_CLIENT_ID",
     "GOOGLE_DRIVE_CLIENT_SECRET",
@@ -493,7 +494,8 @@ test("selected Drive import copies verified bytes once and disconnect preserves 
   const previous = names.map((k) => process.env[k]),
     realFetch = globalThis.fetch;
   Object.assign(process.env, {
-    DRIVE_IMPORT_READY: "true",
+    DRIVE_IMPORT_READY: "false",
+    DRIVE_IMPORT_PILOT_WORKSPACE_IDS: context.workspace_id,
     INTEGRATION_ENCRYPTION_KEY: "ab".repeat(32),
     GOOGLE_DRIVE_CLIENT_ID: "synthetic-client",
     GOOGLE_DRIVE_CLIENT_SECRET: "synthetic-secret",
@@ -505,6 +507,16 @@ test("selected Drive import copies verified bytes once and disconnect preserves 
       driveOAuth().generateAuthUrl({ scope: [DRIVE_SCOPE] }),
     );
     assert.equal(authUrl.searchParams.get("scope"), DRIVE_SCOPE);
+    await runWithDatabaseContext(
+      { workspaceId: randomUUID(), userId: context.user_id },
+      async () => {
+        await assert.rejects(getDriveToken(), /not available in this workspace/);
+        await assert.rejects(
+          storeDriveTokens({ access_token: "synthetic-rejected" }),
+          /not available in this workspace/,
+        );
+      },
+    );
     await runWithDatabaseContext(
       { workspaceId: context.workspace_id, userId: context.user_id },
       async () => {

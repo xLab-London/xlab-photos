@@ -7,10 +7,12 @@ import {
   DRIVE_SCOPE,
 } from "@/lib/integrations/drive";
 import { appUrl } from "@/lib/platform/config";
+import { assertDriveEnabled } from "@/lib/integrations/drive-config";
 export async function GET(request: Request) {
   try {
-    const ctx = await requireAdmin(),
-      url = new URL(request.url),
+    const ctx = await requireAdmin();
+    assertDriveEnabled(ctx.workspaceId);
+    const url = new URL(request.url),
       jar = await cookies(),
       raw = jar.get("xlab-drive-state")?.value;
     jar.set("xlab-drive-state", "", {

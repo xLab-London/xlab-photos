@@ -3,12 +3,14 @@ import { cookies } from "next/headers";
 import { requireAdmin, AuthError } from "@/lib/auth/session";
 import { driveOAuth, DRIVE_SCOPE } from "@/lib/integrations/drive";
 import { appUrl } from "@/lib/platform/config";
+import { assertDriveEnabled } from "@/lib/integrations/drive-config";
 export async function POST(request: Request) {
   try {
     if (request.headers.get("origin") !== new URL(appUrl()).origin)
       return Response.json({ error: "Invalid origin" }, { status: 403 });
-    const ctx = await requireAdmin(),
-      state = randomBytes(32).toString("base64url"),
+    const ctx = await requireAdmin();
+    assertDriveEnabled(ctx.workspaceId);
+    const state = randomBytes(32).toString("base64url"),
       verifier = randomBytes(48).toString("base64url");
     const jar = await cookies();
     jar.set(
