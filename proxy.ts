@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getAuth } from "@/lib/auth/engine";
 import { isAuthConfigured } from "@/lib/platform/config";
 import { driveBrowserEnabled } from "@/lib/integrations/drive-config";
+import { resolveLocale, LOCALE_COOKIE, localizedPath } from "@/lib/locale";
 function secure(response: NextResponse) {
   const media =
     process.env.STORAGE_PROVIDER === "s3" && process.env.S3_ENDPOINT
@@ -29,6 +30,9 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const h = new Headers(request.headers);
   h.delete("x-xlab-workspace");
+  const locale = resolveLocale(request.nextUrl.searchParams.get("lang"), request.cookies.get(LOCALE_COOKIE)?.value);
+  h.set("x-xlab-locale", locale);
+  h.set("x-xlab-public-page", ["/login", "/reset-password"].includes(path) ? "1" : "0");
   if (
     !isAuthConfigured() ||
     path.startsWith("/api/auth/") ||
@@ -45,7 +49,7 @@ export async function proxy(request: NextRequest) {
         { error: "Authentication required" },
         { status: 401 },
       );
-    const url = new URL("/login", request.url);
+    const url = new URL(localizedPath("/login", locale), request.url);
     url.searchParams.set("next", path);
     return secure(NextResponse.redirect(url));
   }

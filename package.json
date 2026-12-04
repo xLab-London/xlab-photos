@@ -1,6 +1,6 @@
 {
   "name": "@xlab/photos-app",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": false,
   "description": "xLab Photos Community: independent, self-hosted photo archive",
   "license": "AGPL-3.0-only",

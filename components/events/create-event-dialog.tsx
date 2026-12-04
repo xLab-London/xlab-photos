@@ -135,7 +135,7 @@ export function CreateEventDialog({
               <Input
                 value={company}
                 onChange={(e) => setCompany(e.target.value)}
-                placeholder="Örnek A.Ş."
+                placeholder={t("Example Ltd")}
               />
             </Field>
           )}
@@ -143,7 +143,7 @@ export function CreateEventDialog({
             <Input
               value={eventName}
               onChange={(e) => setEventName(e.target.value)}
-              placeholder="Takım Günü"
+              placeholder={t("Team day")}
             />
           </Field>
           <Field label={t("Tarih")}>
@@ -165,7 +165,7 @@ export function CreateEventDialog({
               <Input
                 value={instructor}
                 onChange={(e) => setInstructor(e.target.value)}
-                placeholder="Ayşe Demir"
+                placeholder={t("Alex Morgan")}
               />
             </Field>
           )}

@@ -102,12 +102,12 @@ export function ProcessingView() {
                     {job.completed_at ? (
                       <RelativeTime
                         iso={job.completed_at}
-                        prefix="Tamamlandı"
+                        prefix={t("Completed")}
                       />
                     ) : job.started_at ? (
-                      <RelativeTime iso={job.started_at} prefix="Başladı" />
+                      <RelativeTime iso={job.started_at} prefix={t("Started")} />
                     ) : (
-                      `Oluşturuldu ${formatDateTime(job.created_at, locale)}`
+                      `${t("Created")} ${formatDateTime(job.created_at, locale)}`
                     )}
                   </span>
                 </div>

@@ -19,6 +19,9 @@ import { logError } from "@/lib/log";
 import { getAccessContext } from "@/lib/auth/session";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { WorkspaceSelector } from "@/components/auth/workspace-selector";
+import { LocaleProvider } from "@/components/locale-provider";
+import { requestLocale } from "@/lib/locale-server";
+import { headers } from "next/headers";
 import "./globals.css";
 
 const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
@@ -51,7 +54,7 @@ function ShellHtml({
       <body
         className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
       >
-        {children}
+        <LocaleProvider locale={lang}>{children}</LocaleProvider>
       </body>
     </html>
   );
@@ -62,9 +65,10 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const publicLocale = await requestLocale();
   if (!isDatabaseConfigured()) {
     return (
-      <ShellHtml>
+      <ShellHtml lang={publicLocale}>
         <ConfigurationErrorView message="DATABASE_URL is not set." />
       </ShellHtml>
     );
@@ -72,18 +76,21 @@ export default async function RootLayout({
 
   if (!isAuthConfigured()) {
     return (
-      <ShellHtml>
+      <ShellHtml lang={publicLocale}>
         <ConfigurationErrorView message="DATABASE_URL and BETTER_AUTH_SECRET are required for authentication." />
       </ShellHtml>
     );
   }
 
+  if ((await headers()).get("x-xlab-public-page") === "1") {
+    return <ShellHtml lang={publicLocale}>{children}<Toaster position="bottom-right" /></ShellHtml>;
+  }
   const access = await getAccessContext();
 
   // Unauthenticated (login / auth callback) — render children without app shell.
   if (!access) {
     return (
-      <ShellHtml>
+      <ShellHtml lang={publicLocale}>
         {children}
         <Toaster position="bottom-right" />
       </ShellHtml>
