@@ -3,24 +3,27 @@ import { requireAdmin } from "@/lib/auth/session";
 import { createDataClient } from "@/lib/db/data";
 import { withTenant } from "@/lib/db/pool";
 import {
-  driveConfigured,
   getDriveToken,
   driveMetadata,
   disconnectDrive,
 } from "@/lib/integrations/drive";
+import { driveEnabledForWorkspace } from "@/lib/integrations/drive-config";
 import { prepareUploads, abortPendingUpload } from "@/lib/repositories/assets";
 import { validateUploadFile, normalizeMime } from "@/lib/upload/validation";
 import { revalidatePath } from "next/cache";
 import { getCollectionById } from "@/lib/repositories/collections";
 export async function driveStatusAction() {
-  await requireAdmin();
+  const ctx = await requireAdmin();
   const db = await createDataClient();
   const r = await withTenant(db.context, (c) =>
     c.query("SELECT id FROM drive_connections WHERE user_id=$1", [
       db.context.userId,
     ]),
   );
-  return { configured: driveConfigured(), connected: Boolean(r.rowCount) };
+  return {
+    configured: driveEnabledForWorkspace(ctx.workspaceId),
+    connected: Boolean(r.rowCount),
+  };
 }
 export async function drivePickerAction() {
   await requireAdmin();

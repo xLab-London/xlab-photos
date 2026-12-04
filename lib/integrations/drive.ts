@@ -4,22 +4,11 @@ import { createDataClient } from "@/lib/db/data";
 import { withTenant } from "@/lib/db/pool";
 import { appUrl } from "@/lib/platform/config";
 import { encryptIntegration, decryptIntegration } from "./crypto";
+import { assertDriveEnabled, driveSetupConfigured } from "./drive-config";
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
-export function driveConfigured() {
-  return (
-    process.env.DRIVE_IMPORT_READY === "true" &&
-    /^[0-9a-f]{64}$/i.test(process.env.INTEGRATION_ENCRYPTION_KEY ?? "") &&
-    [
-      "GOOGLE_DRIVE_CLIENT_ID",
-      "GOOGLE_DRIVE_CLIENT_SECRET",
-      "GOOGLE_PICKER_API_KEY",
-      "GOOGLE_CLOUD_PROJECT_NUMBER",
-      "INTEGRATION_ENCRYPTION_KEY",
-    ].every((k) => Boolean(process.env[k]))
-  );
-}
 export function driveOAuth() {
-  if (!driveConfigured()) throw new Error("Drive import is not configured");
+  if (!driveSetupConfigured())
+    throw new Error("Drive import is not configured");
   return new OAuth2Client(
     process.env.GOOGLE_DRIVE_CLIENT_ID,
     process.env.GOOGLE_DRIVE_CLIENT_SECRET,
@@ -28,6 +17,7 @@ export function driveOAuth() {
 }
 export async function storeDriveTokens(credentials: Credentials) {
   const db = await createDataClient();
+  assertDriveEnabled(db.context.workspaceId);
   await withTenant(db.context, async (c) => {
     const old = await c.query(
       "SELECT encrypted_tokens FROM drive_connections WHERE user_id=$1 FOR UPDATE",
@@ -50,13 +40,13 @@ export async function storeDriveTokens(credentials: Credentials) {
   });
 }
 export async function getDriveToken() {
-  const db = await createDataClient(),
-    r = await withTenant(db.context, (c) =>
-      c.query(
-        "SELECT encrypted_tokens FROM drive_connections WHERE user_id=$1",
-        [db.context.userId],
-      ),
-    );
+  const db = await createDataClient();
+  assertDriveEnabled(db.context.workspaceId);
+  const r = await withTenant(db.context, (c) =>
+    c.query("SELECT encrypted_tokens FROM drive_connections WHERE user_id=$1", [
+      db.context.userId,
+    ]),
+  );
   if (!r.rows[0]) throw new Error("Connect your Drive account first");
   const oauth = driveOAuth(),
     credentials = decryptIntegration<Credentials>(r.rows[0].encrypted_tokens);

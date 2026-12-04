@@ -15,6 +15,14 @@ Set these **private server** variables in the web and media-worker environments:
 - INTEGRATION_ENCRYPTION_KEY: a distinct randomly generated 32-byte hex key; retain securely for recovery
 - DRIVE_IMPORT_READY=true **only after a real connect → select → import → retry → disconnect rehearsal passes**
 
+Before that rehearsal, leave `DRIVE_IMPORT_READY` unset and set
+`DRIVE_IMPORT_PILOT_WORKSPACE_IDS` to the explicit UUID of an isolated test
+workspace. Use the same settings in the web and media-worker environments.
+Only that workspace can connect or import during the rehearsal; configured
+credentials alone do not enable Drive for other customers. The allowlist does
+not create a membership or grant access. Remove it after the verified public
+activation. Use synthetic photo/video fixtures and preserve the existing archive.
+
 OAuth state/PKCE binds the connection to the signed-in user and workspace. Access/refresh credentials are encrypted and never added to public configuration, logs or the catalog. The picker receives only the short-lived access token it needs. Removing the workspace connection deletes stored credentials; existing imported originals remain usable. Removing access for the app in Google account settings is a separate provider action.
 
 Imports validate names, types and actual sizes through the normal upload path. Source ID/version and a stable upload identity make retry safe; Cloud reserves pending bytes too. Work is durably dispatched through the existing media outbox. A source that changes during import must be selected again. A failed import remains visible and can be retried after reconnecting or fixing its cause.
