@@ -81,7 +81,7 @@ Task'ın dışında bir sorun bulursan (kırık test, güvenlik açığı, eski 
 
 ## Proje
 
-xLab Photos, kendi sunucunda barındırılan bağımsız bir fotoğraf ve video arşividir. Topluluk sürümü AGPL-3.0'dır ve bu repo public'tir. Kullanıcı hesapları, e-posta adresleri ve yüklenen medya kişisel veridir.
+xLab Photos, kendi sunucunda barındırılan bağımsız bir fotoğraf ve video arşividir. Topluluk sürümü AGPL-3.0'dır ve bu repo public'tir. Kullanıcı hesapları, e-posta adresleri ve yüklenen medya kişisel veridir. Veri sınıfı: D3 (yüklenen fotoğraf ve videolar yüz içerebilir); hesap bilgileri D2.
 
 ## Repo haritası
 
