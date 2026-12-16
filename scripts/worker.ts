@@ -14,10 +14,8 @@ import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-const exec = promisify(execFile),
-  boss = await mediaQueue(),
+import { writeVideoPoster } from "../lib/jobs/video-input";
+const boss = await mediaQueue(),
   storage = storageProvider();
 sharp.concurrency(1);
 const dispatcher = new pg.Pool({
@@ -111,21 +109,7 @@ await boss.work<MediaJob>(
               Readable.fromWeb(response.body as any),
               createWriteStream(input),
             );
-            await exec(
-              "ffmpeg",
-              [
-                "-nostdin",
-                "-y",
-                "-i",
-                input,
-                "-frames:v",
-                "1",
-                "-vf",
-                "scale=960:-2",
-                poster,
-              ],
-              { timeout: 240000, maxBuffer: 1024 * 1024 },
-            );
+            await writeVideoPoster(input, poster, 960);
             output = await readFile(poster);
           } finally {
             await rm(directory, { recursive: true, force: true });
