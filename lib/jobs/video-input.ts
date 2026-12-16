@@ -6,12 +6,16 @@ const exec = promisify(execFile)
 // Decoder options: libavcodec refuses to allocate a frame above max_pixels, and
 // a single thread stops frame threading from holding several frames at once.
 const boundedDecoder = ['-threads', '1', '-max_pixels', String(imagePixelLimit)]
+// Uploads are only accepted as mp4/mov, so force the ISO-BMFF demuxer instead of
+// letting ffmpeg probe attacker-controlled bytes (DASH/HLS manifests make it
+// open URLs), and keep input I/O on local files as defence in depth.
+export const confinedInput = ['-protocol_whitelist', 'file', '-f', 'mov']
 
 /** Reject a video whose frame dimensions exceed the still-image pixel budget. */
 export async function assertVideoFrameWithinLimit(input: string): Promise<void> {
   const { stdout } = await exec(
     'ffprobe',
-    ['-v', 'error', ...boundedDecoder, '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'json', input],
+    ['-v', 'error', ...boundedDecoder, ...confinedInput, '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'json', input],
     { timeout: 60_000, maxBuffer: 1024 * 1024 },
   )
   const streams: Array<{ width?: unknown; height?: unknown }> = JSON.parse(stdout).streams ?? []
@@ -32,6 +36,7 @@ export async function writeVideoPoster(input: string, poster: string, size: numb
     [
       '-nostdin', '-y', '-v', 'error',
       ...boundedDecoder,
+      ...confinedInput,
       '-i', input,
       '-an', '-sn', '-dn',
       '-frames:v', '1',
