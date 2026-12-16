@@ -43,6 +43,7 @@ services:
   worker:
     build: {context: ., target: tools}
     command: [pnpm, worker]
+    mem_limit: ${WORKER_MEMORY_LIMIT:-2g}
     environment:
       <<: *runtime
       QUEUE_DATABASE_URL: ${QUEUE_DATABASE_URL:?Generate .env first}
